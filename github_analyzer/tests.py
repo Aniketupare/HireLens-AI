@@ -391,3 +391,29 @@ class GitHubAnalyzerIntegrationTests(TestCase):
                 organization__isnull=True,
             ).exists()
         )
+
+    def test_previous_github_reports_preserved_and_viewable(self):
+        first, _ = run_github_analysis(
+            organization=self.org_a,
+            candidate_profile=self.cand_a,
+            triggered_by=self.hr_a,
+            client=FakeGitHubClient(repos=[]),
+            respect_cooldown=False,
+        )
+        second, _ = run_github_analysis(
+            organization=self.org_a,
+            candidate_profile=self.cand_a,
+            triggered_by=self.hr_a,
+            client=FakeGitHubClient(raise_on_user=GitHubRateLimitError("Limited")),
+            respect_cooldown=False,
+        )
+        self._login(self.hr_a.email)
+        res = self.client.get(
+            reverse("github_analyzer:hr_github_report", args=[self.cand_a.pk]),
+            {"report": str(first.pk)},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context["analysis"].pk, first.pk)
+        self.assertEqual(len(res.context["history"]), 2)
+        self.assertContains(res, "Saved GitHub Analysis History (2)")
+        self.assertNotEqual(first.pk, second.pk)

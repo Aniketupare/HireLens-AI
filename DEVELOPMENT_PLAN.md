@@ -57,12 +57,12 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ## Phase 5: Interview Management, Daily.co & Calendar Integration
 
-- [ ] Implement `interviews` app: `InterviewTemplate` custom builder and `InterviewRound` workflow
-- [ ] Implement interview scheduling, panel assignment, rescheduling, and cancellation with reasons
-- [ ] Implement one-click Daily.co private room creation (`DAILY_API_KEY`) and "Join Interview" actions on Candidate & Interviewer dashboards
-- [ ] Implement FullCalendar JSON feed + interactive calendar view and RFC 5545 `.ics` download (`icalendar`)
-- [ ] Implement structured `InterviewEvaluation` form (notes, Q&A capture, rubric scores, mandatory recommendation + mandatory reason)
-- [ ] Write scheduling, Daily.co mock, ICS generation, and evaluation validation tests
+- [x] Implement `interviews` app: `InterviewTemplate` custom builder and `InterviewRound` workflow
+- [x] Implement interview scheduling, panel assignment, conflict checking, rescheduling, and cancellation with reasons
+- [x] Implement one-click Daily.co private room creation (`DAILY_API_KEY`) with ephemeral participant tokens, manual HTTPS fallback, and time-windowed "Join Interview" actions on Candidate & Interviewer dashboards
+- [x] Implement FullCalendar JSON feed + interactive calendar view and RFC 5545 `.ics` download (`icalendar`)
+- [x] Implement structured `InterviewEvaluation` form (notes, Q&A capture, rubric scores, mandatory recommendation + mandatory reason, and revision history) and DB-backed `core.Notification` alerts
+- [x] Write scheduling, conflict checking, Daily.co mock, ICS generation, RBAC/isolation, and evaluation validation tests
 
 ---
 

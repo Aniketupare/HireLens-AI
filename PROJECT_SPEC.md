@@ -85,13 +85,13 @@ HireLens AI/
    - Language distribution, commit activity, fork vs. original distinction, README/test/manifest detection, and static analysis using `radon` + Python `ast` for Python files vs. structural line metrics only for non-Python files (never executing candidate code or fabricating test coverage).
    - Explainable resume-vs-GitHub skill verification with alias matching (`JS`, `TS`, `NodeJS`, `Mongo`, `Postgres`), explicit evidence tiers (`Source code`, `Dependency manifest`, `README mention`), numerator/denominator coverage (`N/A` when insufficient), and neutral handling of missing/private GitHub evidence.
 5. **`interviews`**:
-   - `InterviewTemplate` (custom structured question & rubric blocks).
+   - `InterviewTemplate` (reusable organization templates with structured question and rubric blocks).
    - `InterviewRound` definitions per job and per application.
-   - `Interview` scheduling (panel assignment, date/time, timezone, rescheduling, cancellation).
-   - One-click private Daily.co room provisioning (`DAILY_API_KEY`) and direct "Join Interview" links for assigned interviewers and the candidate.
-   - FullCalendar JSON feed and downloadable `.ics` calendar invites.
-   - `InterviewEvaluation` (interviewer notes, asked questions & candidate answers, rubric scores, selection/rejection recommendation with **mandatory written reason**).
-   - `HiringDecisionThread` (HR-interviewer comments, HR clarification requests, final HR decision, AI-drafted & HR-edited/approved candidate feedback, candidate appeal submission & HR appeal review).
+   - `Interview` & `InterviewAssignment` scheduling (panel assignment, candidate/interviewer conflict checking, date/time, timezone, rescheduling, cancellation, immutable question/criteria snapshots).
+   - One-click private Daily.co room provisioning (`DAILY_API_KEY`, `DAILY_DOMAIN`, `VIDEO_PROVIDER=daily`) with participant-specific ephemeral tokens and direct time-windowed "Join Interview" links, plus optional explicitly labeled manual `https://` fallback.
+   - FullCalendar month/week interactive views + JSON feeds and RFC 5545 `.ics` calendar invites (`icalendar`).
+   - `InterviewNote` (private interviewer scratchpad and Q&A capture) and `InterviewEvaluation` (rubric scores, selection/rejection recommendation with **mandatory written reason**, and immutable revision history).
+   - `HiringDecisionThread` (Planned in Phase 7: HR-interviewer comments, clarification requests, final HR decision, AI-drafted & HR-edited/approved candidate feedback, candidate appeal submission & HR appeal review).
 6. **`ai_assistant`**:
    - Encapsulated `GeminiClient` using `google-genai` (`genai.Client(api_key=settings.GEMINI_API_KEY)`).
    - Grounded prompt builders with strict non-fabrication instructions for:

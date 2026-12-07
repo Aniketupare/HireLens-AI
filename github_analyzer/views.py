@@ -7,6 +7,7 @@ from core.permissions import (
     candidate_access_required,
     get_org_object_or_404,
     org_role_required,
+    parse_object_id,
 )
 from recruitment.models import CandidateProfile
 from recruitment.services import get_or_create_personal_profile
@@ -73,16 +74,21 @@ def hr_github_report(request, candidate_id):
     analyses = list(
         GitHubAnalysis.objects.filter(
             organization=org, candidate_profile=candidate
-        ).order_by("-created_at")[:10]
+        ).order_by("-created_at")[:20]
     )
-    latest_analysis = analyses[0] if analyses else None
+    selected_analysis = analyses[0] if analyses else None
+    if requested_id := parse_object_id(request.GET.get("report", "")):
+        for item in analyses:
+            if item.pk == requested_id:
+                selected_analysis = item
+                break
 
     return render(
         request,
         "github_analyzer/hr_github_report.html",
         {
             "candidate": candidate,
-            "analysis": latest_analysis,
+            "analysis": selected_analysis,
             "history": analyses,
             "trigger_form": GitHubAnalysisTriggerForm(
                 initial={"github_input": candidate.github_url}
@@ -141,16 +147,21 @@ def candidate_github_report(request):
         GitHubAnalysis.objects.filter(
             personal_profile=personal_profile,
             organization__isnull=True,
-        ).order_by("-created_at")[:10]
+        ).order_by("-created_at")[:20]
     )
-    latest_analysis = analyses[0] if analyses else None
+    selected_analysis = analyses[0] if analyses else None
+    if requested_id := parse_object_id(request.GET.get("report", "")):
+        for item in analyses:
+            if item.pk == requested_id:
+                selected_analysis = item
+                break
 
     return render(
         request,
         "github_analyzer/candidate_github_report.html",
         {
             "personal_profile": personal_profile,
-            "analysis": latest_analysis,
+            "analysis": selected_analysis,
             "history": analyses,
             "trigger_form": GitHubAnalysisTriggerForm(
                 initial={"github_input": personal_profile.github_url}

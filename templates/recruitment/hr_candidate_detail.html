@@ -125,17 +125,22 @@
                     </td>
                     <td><span class="status-pill status-neutral">{{ app.get_status_display }}</span></td>
                     <td class="pe-3">
-                      {% if app.status_form.fields.status.choices %}
-                        <form method="post" action="{% url 'recruitment:hr_application_status_update' app.pk %}" class="d-flex flex-wrap gap-1 align-items-center">
-                          {% csrf_token %}
-                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                          {{ app.status_form.status }}
-                          {{ app.status_form.note }}
-                          <button type="submit" class="btn btn-sm btn-navy">Save</button>
-                        </form>
-                      {% else %}
-                        <span class="small text-muted">No Phase 3 transitions</span>
-                      {% endif %}
+                      <div class="d-flex flex-wrap gap-1 align-items-center">
+                        {% if app.status_form.fields.status.choices %}
+                          <form method="post" action="{% url 'recruitment:hr_application_status_update' app.pk %}" class="d-flex flex-wrap gap-1 align-items-center">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            {{ app.status_form.status }}
+                            {{ app.status_form.note }}
+                            <button type="submit" class="btn btn-sm btn-navy">Save</button>
+                          </form>
+                        {% else %}
+                          <span class="small text-muted me-2">Stage locked</span>
+                        {% endif %}
+                        {% if app.status == 'shortlisted' or app.status == 'interview_scheduled' or app.status == 'interview_completed' or app.status == 'decision_pending' %}
+                          <a href="{% url 'interviews:hr_schedule_for_application' app.pk %}" class="btn btn-sm btn-outline-secondary">Schedule Interview</a>
+                        {% endif %}
+                      </div>
                     </td>
                   </tr>
                 {% endfor %}
@@ -340,6 +345,49 @@
       </div>
     </section>
 
+    <!-- Interviews & Panel Evaluations History -->
+    <section class="panel mb-3" aria-labelledby="section-interviews">
+      <div class="panel-header d-flex align-items-center justify-content-between">
+        <h2 id="section-interviews" class="panel-title">Interviews &amp; Panel Evaluations ({{ candidate_interviews|length }})</h2>
+        <a href="{% url 'interviews:hr_schedule_interview' %}" class="small">Schedule</a>
+      </div>
+      <div class="panel-body">
+        {% if candidate_interviews %}
+          {% for iv in candidate_interviews %}
+            <div class="pb-3 mb-3 border-bottom">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <a href="{% url 'interviews:hr_interview_detail' iv.pk %}" class="fw-semibold small">
+                    Round {{ iv.round_number }}: {{ iv.title }} ({{ iv.application.job.title }})
+                  </a>
+                  <div class="small text-muted">
+                    {{ iv.scheduled_start|date:"Y-m-d H:i" }} UTC &bull;
+                    Panel: {% for a in iv.assignments.all %}{{ a.interviewer.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}
+                  </div>
+                </div>
+                <span class="status-pill status-neutral">{{ iv.get_status_display }}</span>
+              </div>
+              {% if iv.evaluations.all %}
+                <ul class="list-unstyled mt-2 mb-0 ps-3 border-start">
+                  {% for ev in iv.evaluations.all %}
+                    <li class="small mb-1">
+                      <strong>{{ ev.interviewer.full_name }}</strong> &mdash;
+                      <span class="status-pill {% if ev.recommendation == 'select' %}status-ready{% elif ev.recommendation == 'reject' %}status-danger{% else %}status-warn{% endif %}">
+                        {{ ev.get_recommendation_display }}
+                      </span>
+                      <div class="text-muted">Reason: {{ ev.recommendation_reason }}</div>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="small text-muted mb-0">No interviews scheduled yet.</p>
+        {% endif %}
+      </div>
+    </section>
+
     <!-- Reserved Future Integration Points -->
     <section class="panel" aria-labelledby="section-future">
       <div class="panel-header">
@@ -347,7 +395,6 @@
       </div>
       <div class="panel-body small text-muted">
         <ul class="mb-0 ps-3">
-          <li>Human-Led Interviews &amp; Evaluations (Planned in Phase 5)</li>
           <li>AI-Assisted Overview &amp; Summary (Planned in Phase 6)</li>
           <li>HR-Approved Candidate Feedback &amp; Offers (Planned in Phases 7&ndash;8)</li>
         </ul>

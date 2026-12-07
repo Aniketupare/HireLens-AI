@@ -1,14 +1,20 @@
+from datetime import datetime, time
+
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from accounts.models import Invitation, OrganizationMembership
+from core.models import Notification
 from core.permissions import (
     candidate_access_required,
     org_role_required,
     resolve_active_membership,
     scope_to_organization,
 )
+from interviews.models import Interview, InterviewAssignment, InterviewEvaluation
 from recruitment.models import (
     CandidateTimelineEvent,
     Job,
@@ -70,6 +76,15 @@ def hr_dashboard(request):
         status=JobApplication.Status.SHORTLISTED
     ).count()
 
+    upcoming_interviews = list(
+        scope_to_organization(
+            Interview.objects.select_related("application__job", "candidate_profile"),
+            org,
+        )
+        .filter(status__in=Interview.ACTIVE_STATUSES)
+        .order_by("scheduled_start")[:6]
+    )
+
     recent_applications = (
         org_applications.select_related("job", "candidate_profile")
         .order_by("-applied_at")[:6]
@@ -100,6 +115,7 @@ def hr_dashboard(request):
             "total_applications_count": total_applications_count,
             "under_review_count": under_review_count,
             "shortlisted_count": shortlisted_count,
+            "upcoming_interviews": upcoming_interviews,
             "recent_applications": recent_applications,
             "recent_activity": recent_activity,
             "member_count": member_count,
@@ -110,20 +126,60 @@ def hr_dashboard(request):
 
 @org_role_required(OrganizationMembership.Role.INTERVIEWER)
 def interviewer_dashboard(request):
-    """Interviewer workspace dashboard (empty state until Phase 5 interviews)."""
+    """Interviewer workspace dashboard strictly scoped to assigned interviews."""
+    org = request.active_org
+    now = timezone.now()
+    today_start = timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
+    today_end = timezone.make_aware(datetime.combine(timezone.localdate(), time.max))
+
+    assignments = list(
+        InterviewAssignment.objects.select_related(
+            "interview__application__job", "interview__candidate_profile"
+        )
+        .filter(organization=org, interviewer=request.user)
+        .order_by("interview__scheduled_start")
+    )
+    submitted_interview_ids = set(
+        InterviewEvaluation.objects.filter(
+            organization=org, interviewer=request.user
+        ).values_list("interview_id", flat=True)
+    )
+
+    todays_interviews = []
+    upcoming_interviews = []
+    completed_interviews = []
+    pending_evaluations = []
+
+    for assign in assignments:
+        iv = assign.interview
+        iv.can_join = iv.is_within_join_window(now=now)
+        iv.has_submitted_eval = iv.pk in submitted_interview_ids
+        if iv.status in Interview.ACTIVE_STATUSES:
+            if today_start <= iv.scheduled_start <= today_end:
+                todays_interviews.append(iv)
+            upcoming_interviews.append(iv)
+        elif iv.status == Interview.Status.COMPLETED:
+            completed_interviews.append(iv)
+            if not iv.has_submitted_eval:
+                pending_evaluations.append(iv)
+
     return render(
         request,
         "dashboards/interviewer_dashboard.html",
         {
-            "organization": request.active_org,
+            "organization": org,
             "membership": request.active_membership,
+            "todays_interviews": todays_interviews,
+            "upcoming_interviews": upcoming_interviews,
+            "completed_interviews": completed_interviews,
+            "pending_evaluations": pending_evaluations,
         },
     )
 
 
 @candidate_access_required
 def candidate_dashboard(request):
-    """Candidate portal dashboard showing real profile completion, applications, and resumes."""
+    """Candidate portal dashboard showing profile completion, applications, and interviews."""
     personal_profile = get_or_create_personal_profile(request.user)
     profile_completion = personal_profile.completion_percentage()
 
@@ -143,6 +199,15 @@ def candidate_dashboard(request):
         candidate_profile__user=request.user
     ).count()
 
+    now = timezone.now()
+    my_interviews = list(
+        Interview.objects.select_related("organization", "application__job")
+        .filter(candidate_profile__user=request.user)
+        .order_by("scheduled_start")
+    )
+    for iv in my_interviews:
+        iv.can_join = iv.is_within_join_window(now=now)
+
     recent_activity = (
         CandidateTimelineEvent.objects.select_related("organization", "application")
         .filter(candidate_profile__user=request.user, is_candidate_visible=True)
@@ -159,6 +224,36 @@ def candidate_dashboard(request):
             "current_resume": current_resume,
             "my_applications": my_applications,
             "total_applications_count": total_applications_count,
+            "my_interviews": my_interviews,
             "recent_activity": recent_activity,
         },
     )
+
+
+@login_required
+def notifications_list(request):
+    notifications = Notification.objects.filter(recipient=request.user).order_by("-created_at")[:50]
+    return render(
+        request,
+        "core/notifications.html",
+        {"notifications": notifications},
+    )
+
+
+@require_POST
+@login_required
+def mark_notification_read(request, notification_id):
+    notif = get_object_or_404(Notification, pk=notification_id, recipient=request.user)
+    if not notif.is_read:
+        notif.is_read = True
+        notif.save(update_fields=["is_read"])
+    if notif.action_url:
+        return redirect(notif.action_url)
+    return redirect("core:notifications_list")
+
+
+@require_POST
+@login_required
+def mark_all_notifications_read(request):
+    Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
+    return redirect("core:notifications_list")

@@ -48,6 +48,7 @@ Edit `.env` and set:
 - `MONGODB_URI` (your MongoDB Atlas `mongodb+srv://...` URI or local `mongodb://localhost:27017/`)
 - `MONGODB_DB_NAME=hirelens_ai`
 - `MONGODB_TEST_DB_NAME=hirelens_ai_test`
+- Optional API keys: `GITHUB_API_TOKEN` (higher GitHub REST limits), `DAILY_API_KEY`, `DAILY_DOMAIN`, `VIDEO_PROVIDER=daily` (one-click private Daily.co interview rooms; manual HTTPS links remain supported as fallback)
 
 ### Database Migration & First Super Admin
 

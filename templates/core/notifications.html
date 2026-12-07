@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Notifications | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Notifications</h1>
+    <p class="page-subtitle mb-0">Recent interview and workspace updates.</p>
+  </div>
+  {% if unread_notifications_count %}
+    <form method="post" action="{% url 'core:mark_all_notifications_read' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Mark All as Read</button>
+    </form>
+  {% endif %}
+</div>
+
+<section class="panel" aria-labelledby="notifications-heading">
+  <div class="panel-header">
+    <h2 id="notifications-heading" class="panel-title">Inbox</h2>
+  </div>
+  <div class="panel-body">
+    {% if notifications %}
+      <ul class="list-unstyled mb-0">
+        {% for n in notifications %}
+          <li class="pb-3 mb-3 border-bottom d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+              <div class="fw-semibold small">
+                {{ n.title }}
+                {% if not n.is_read %}
+                  <span class="status-pill status-warn ms-1">Unread</span>
+                {% endif %}
+              </div>
+              <div class="small text-body-secondary">{{ n.message }}</div>
+              <div class="small text-muted mt-1">
+                {{ n.get_category_display }} &bull; {{ n.created_at|date:"Y-m-d H:i" }} UTC
+              </div>
+            </div>
+            <div class="text-nowrap">
+              <form method="post" action="{% url 'core:mark_notification_read' n.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                  {% if n.action_url %}Open{% else %}Mark Read{% endif %}
+                </button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty-state">
+        <p class="fw-medium mb-1">No notifications</p>
+        <p class="small text-muted mb-0">Interview schedules, updates, and evaluation notices will appear here.</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

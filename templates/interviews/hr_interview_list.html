@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Interviews | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Interviews</h1>
+    <p class="page-subtitle mb-0">Manage human-led interview rounds and panel evaluations for {{ active_org.name }}.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'interviews:hr_interview_calendar' %}" class="btn btn-sm btn-outline-secondary">Calendar View</a>
+    <a href="{% url 'interviews:hr_schedule_interview' %}" class="btn btn-sm btn-navy">Schedule Interview</a>
+  </div>
+</div>
+
+<div class="panel p-3 mb-3">
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-end">
+    <div>
+      <label for="ivStatusFilter" class="form-label small mb-1">Filter by status</label>
+      <select id="ivStatusFilter" name="status" class="form-select form-select-sm">
+        <option value="">All interviews</option>
+        <option value="upcoming" {% if status_filter == 'upcoming' %}selected{% endif %}>Upcoming / Active</option>
+        {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-sm btn-navy">Apply</button>
+    <a href="{% url 'interviews:hr_interview_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+  </form>
+</div>
+
+<section class="panel" aria-labelledby="hr-interviews-heading">
+  <div class="panel-header">
+    <h2 id="hr-interviews-heading" class="panel-title">Scheduled Interviews ({{ page_obj.paginator.count }})</h2>
+  </div>
+  <div class="panel-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <caption class="visually-hidden">Organization interviews</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="ps-3">Interview</th>
+            <th scope="col">Candidate &amp; Role</th>
+            <th scope="col">Panel</th>
+            <th scope="col">Scheduled (UTC)</th>
+            <th scope="col">Meeting</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="pe-3 text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for iv in page_obj %}
+            <tr>
+              <td class="ps-3">
+                <a href="{% url 'interviews:hr_interview_detail' iv.pk %}" class="fw-medium small">{{ iv.title }}</a>
+                <div class="small text-muted">Round {{ iv.round_number }}: {{ iv.round_name }}</div>
+              </td>
+              <td class="small">
+                <div>{{ iv.candidate_profile.full_name }}</div>
+                <div class="text-muted">{{ iv.application.job.title }}</div>
+              </td>
+              <td class="small">
+                {% for a in iv.assignments.all %}
+                  {{ a.interviewer.full_name }}{% if not forloop.last %}, {% endif %}
+                {% empty %}
+                  <span class="text-muted">Unassigned</span>
+                {% endfor %}
+              </td>
+              <td class="small">{{ iv.scheduled_start|date:"Y-m-d H:i" }} ({{ iv.duration_minutes }}m)</td>
+              <td class="small">{{ iv.get_meeting_provider_display }}</td>
+              <td>
+                <span class="status-pill {% if iv.status == 'cancelled' %}status-danger{% elif iv.status == 'completed' %}status-ready{% elif iv.status == 'rescheduled' %}status-warn{% else %}status-neutral{% endif %}">
+                  {{ iv.get_status_display }}
+                </span>
+              </td>
+              <td class="pe-3 text-end">
+                <a href="{% url 'interviews:hr_interview_detail' iv.pk %}" class="btn btn-sm btn-outline-secondary">Manage</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">No interviews found for the selected filter.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

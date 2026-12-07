@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import OrganizationMembership
 from github_analyzer.forms import GitHubAnalysisTriggerForm
 from github_analyzer.models import GitHubAnalysis
+from interviews.models import Interview, InterviewAssignment
 from core.permissions import (
     candidate_access_required,
     get_org_object_or_404,
@@ -62,6 +63,18 @@ def _get_authorized_resume_or_403(request, resume_id) -> ResumeDocument:
         membership is not None
         and membership.is_hr_staff
         and resume.organization_id == membership.organization_id
+    ):
+        return resume
+    if (
+        membership is not None
+        and membership.role == OrganizationMembership.Role.INTERVIEWER
+        and resume.organization_id == membership.organization_id
+        and resume.candidate_profile_id
+        and InterviewAssignment.objects.filter(
+            organization_id=membership.organization_id,
+            interviewer=request.user,
+            interview__candidate_profile_id=resume.candidate_profile_id,
+        ).exists()
     ):
         return resume
     if resume.personal_profile_id and resume.personal_profile.user_id == request.user.pk:
@@ -495,6 +508,12 @@ def hr_candidate_detail(request, candidate_id):
         .order_by("-created_at")
         .first()
     )
+    candidate_interviews = list(
+        Interview.objects.select_related("application__job")
+        .prefetch_related("assignments__interviewer", "evaluations__interviewer")
+        .filter(organization=org, candidate_profile=candidate)
+        .order_by("round_number", "scheduled_start")
+    )
 
     return render(
         request,
@@ -514,6 +533,7 @@ def hr_candidate_detail(request, candidate_id):
             "github_form": GitHubAnalysisTriggerForm(
                 initial={"github_input": candidate.github_url}
             ),
+            "candidate_interviews": candidate_interviews,
         },
     )
 

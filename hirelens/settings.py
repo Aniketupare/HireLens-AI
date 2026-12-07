@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "accounts.apps.AccountsConfig",
     "recruitment.apps.RecruitmentConfig",
     "github_analyzer.apps.GithubAnalyzerConfig",
+    "interviews.apps.InterviewsConfig",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -86,6 +87,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.workspace_context",
+                "core.context_processors.notifications_context",
             ],
         },
     },
@@ -180,7 +182,16 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@hirelens.local")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 DAILY_API_KEY = os.getenv("DAILY_API_KEY", "")
+DAILY_DOMAIN = os.getenv("DAILY_DOMAIN", "")
 DAILY_API_BASE_URL = os.getenv("DAILY_API_BASE_URL", "https://api.daily.co/v1")
+VIDEO_PROVIDER = os.getenv("VIDEO_PROVIDER", "daily")
+DAILY_ROOM_EXPIRY_BUFFER_MINUTES = int(os.getenv("DAILY_ROOM_EXPIRY_BUFFER_MINUTES", "60"))
+INTERVIEW_JOIN_WINDOW_BEFORE_MINUTES = int(
+    os.getenv("INTERVIEW_JOIN_WINDOW_BEFORE_MINUTES", "15")
+)
+INTERVIEW_JOIN_WINDOW_AFTER_MINUTES = int(
+    os.getenv("INTERVIEW_JOIN_WINDOW_AFTER_MINUTES", "30")
+)
 GITHUB_API_TOKEN = os.getenv("GITHUB_API_TOKEN", "")
 GITHUB_API_BASE_URL = os.getenv("GITHUB_API_BASE_URL", "https://api.github.com")
 GITHUB_REQUEST_TIMEOUT_SECONDS = int(os.getenv("GITHUB_REQUEST_TIMEOUT_SECONDS", "8"))

@@ -51,3 +51,13 @@ class InternalNoteAdmin(admin.ModelAdmin):
 class CandidateTimelineEventAdmin(admin.ModelAdmin):
     list_display = ["event_title", "event_type", "candidate_profile", "organization", "is_candidate_visible", "created_at"]
     list_filter = ["event_type", "is_candidate_visible"]
+    actions = None
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

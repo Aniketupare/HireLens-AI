@@ -441,6 +441,29 @@ class InternalNote(models.Model):
         return f"Note on {self.candidate_profile.full_name} by {self.author_name}"
 
 
+class CandidateTimelineQuerySet(models.QuerySet):
+    """Enforce immutability against bulk updates and accidental deletions."""
+
+    def update(self, **kwargs):
+        raise ValidationError(
+            "CandidateTimelineEvent records are immutable and cannot be bulk-updated."
+        )
+
+    def delete(self):
+        raise ValidationError(
+            "Direct deletion of CandidateTimelineEvent records is blocked; use authorized erasure."
+        )
+
+    def authorized_erase(self):
+        """Explicitly erase selected timeline records under authorized data-erasure workflows."""
+        return super().delete()
+
+
+class CandidateTimelineManager(models.Manager):
+    def get_queryset(self):
+        return CandidateTimelineQuerySet(self.model, using=self._db)
+
+
 class CandidateTimelineEvent(models.Model):
     """Immutable, append-only candidate recruitment history timeline."""
 
@@ -457,9 +480,15 @@ class CandidateTimelineEvent(models.Model):
         # Reserved future-phase event types (Phases 4-8)
         GITHUB_ANALYZED = "github_analyzed", "GitHub Analyzed"
         INTERVIEW_SCHEDULED = "interview_scheduled", "Interview Scheduled"
+        INTERVIEWERS_ASSIGNED = "interviewers_assigned", "Interviewers Assigned"
+        MEETING_ROOM_CREATED = "meeting_room_created", "Meeting Room Created"
+        INTERVIEW_RESCHEDULED = "interview_rescheduled", "Interview Rescheduled"
+        INTERVIEW_CANCELLED = "interview_cancelled", "Interview Cancelled"
+        INTERVIEW_STARTED = "interview_started", "Interview Started"
+        INTERVIEW_COMPLETED = "interview_completed", "Interview Completed"
         INTERVIEW_ROUND_COMPLETED = "interview_round_completed", "Interview Round Completed"
         EVALUATION_SUBMITTED = "evaluation_submitted", "Evaluation Submitted"
-        RECOMMENDATION_SUBMITTED = "recommendation_submitted", "Recommendation Submitted"
+        RECOMMENDATION_SUBMITTED = "recommendation_submitted", "Interviewer Recommendation Submitted"
         CLARIFICATION_REQUESTED = "clarification_requested", "Clarification Requested"
         AI_FEEDBACK_DRAFTED = "ai_feedback_drafted", "AI Feedback Drafted"
         FEEDBACK_APPROVED = "feedback_approved", "Feedback Approved"
@@ -501,6 +530,8 @@ class CandidateTimelineEvent(models.Model):
     is_candidate_visible = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = CandidateTimelineManager()
+
     class Meta:
         ordering = ["-created_at"]
         indexes = [
@@ -515,6 +546,13 @@ class CandidateTimelineEvent(models.Model):
                 "CandidateTimelineEvent records are immutable and cannot be modified."
             )
         super().save(*args, **kwargs)
+
+    def delete(self, using=None, keep_parents=False, *, authorized_erasure=False):
+        if not authorized_erasure:
+            raise ValidationError(
+                "Direct deletion of CandidateTimelineEvent records is blocked; use authorized erasure."
+            )
+        return super().delete(using=using, keep_parents=keep_parents)
 
     def __str__(self):
         return f"{self.event_title} ({self.created_at})"

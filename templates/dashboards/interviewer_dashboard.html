@@ -3,39 +3,148 @@
 {% block title %}Interviewer Dashboard | HireLens AI{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-  <h1 class="page-title">{{ organization.name }} &mdash; Interviewer Workspace</h1>
-  <p class="page-subtitle mb-0">
-    View interviews assigned to you and submit structured evaluations with reasoning.
-  </p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div>
+    <h1 class="page-title">{{ organization.name }} &mdash; Interviewer Workspace</h1>
+    <p class="page-subtitle mb-0">
+      Human-led interviews and structured evaluations scoped to your assigned panel sessions.
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'interviews:interviewer_calendar' %}" class="btn btn-sm btn-outline-secondary">My Calendar</a>
+    <a href="{% url 'interviews:template_list' %}" class="btn btn-sm btn-outline-secondary">Question Builder</a>
+  </div>
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-md-6">
+  <div class="col-sm-6 col-lg-3">
     <div class="panel p-3">
-      <div class="metric-label">Organization</div>
-      <div class="h6 mb-0 mt-1">{{ organization.name }}</div>
+      <div class="metric-label">Today's Interviews</div>
+      <div class="metric-value">{{ todays_interviews|length }}</div>
     </div>
   </div>
-  <div class="col-md-6">
+  <div class="col-sm-6 col-lg-3">
     <div class="panel p-3">
-      <div class="metric-label">Access Scope</div>
-      <div class="h6 mb-0 mt-1">Assigned Interviews Only</div>
+      <div class="metric-label">Upcoming Interviews</div>
+      <div class="metric-value">{{ upcoming_interviews|length }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="panel p-3">
+      <div class="metric-label">Completed Interviews</div>
+      <div class="metric-value">{{ completed_interviews|length }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="panel p-3">
+      <div class="metric-label">Pending Evaluations</div>
+      <div class="metric-value">{{ pending_evaluations|length }}</div>
     </div>
   </div>
 </div>
 
-<section class="panel" aria-labelledby="assigned-interviews-heading">
-  <div class="panel-header">
-    <h2 id="assigned-interviews-heading" class="panel-title">Assigned Interviews</h2>
+{% if pending_evaluations %}
+  <div class="alert alert-warning py-2 small mb-3" role="status">
+    You have <strong>{{ pending_evaluations|length }}</strong> completed interview{{ pending_evaluations|length|pluralize }} awaiting your written evaluation and recommendation.
   </div>
-  <div class="panel-body">
-    <div class="empty-state">
-      <p class="fw-medium mb-1">No interviews assigned</p>
-      <p class="small text-muted mb-0">
-        Assigned interviews, Daily.co join links, interview notes, and HR clarification requests will appear here once Interview Management (Phase 5) is active.
-      </p>
-    </div>
+{% endif %}
+
+<section class="panel mb-3" aria-labelledby="assigned-upcoming-heading">
+  <div class="panel-header">
+    <h2 id="assigned-upcoming-heading" class="panel-title">Today &amp; Upcoming Assigned Interviews</h2>
+  </div>
+  <div class="panel-body p-0">
+    {% if upcoming_interviews %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="visually-hidden">Assigned upcoming interviews</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">Interview</th>
+              <th scope="col">Candidate</th>
+              <th scope="col">Role</th>
+              <th scope="col">Scheduled (UTC)</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="pe-3 text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for iv in upcoming_interviews %}
+              <tr>
+                <td class="ps-3 fw-medium small">{{ iv.title }} (Round {{ iv.round_number }})</td>
+                <td class="small">{{ iv.candidate_profile.full_name }}</td>
+                <td class="small">{{ iv.application.job.title }}</td>
+                <td class="small text-muted">{{ iv.scheduled_start|date:"Y-m-d H:i" }} ({{ iv.duration_minutes }}m)</td>
+                <td><span class="status-pill status-neutral">{{ iv.get_status_display }}</span></td>
+                <td class="pe-3 text-end text-nowrap">
+                  {% if iv.can_join %}
+                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-navy">Join Meeting</a>
+                  {% endif %}
+                  <a href="{% url 'interviews:download_interview_ics' iv.pk %}" class="btn btn-sm btn-outline-secondary">.ICS</a>
+                  <a href="{% url 'interviews:interviewer_workspace' iv.pk %}" class="btn btn-sm btn-outline-secondary">Open Workspace</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-3">
+        <div class="empty-state">
+          <p class="fw-medium mb-1">No upcoming interviews assigned</p>
+          <p class="small text-muted mb-0">
+            Interviews where HR assigns you to the panel will appear here with candidate materials and meeting links.
+          </p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="assigned-completed-heading">
+  <div class="panel-header">
+    <h2 id="assigned-completed-heading" class="panel-title">Completed Interviews</h2>
+  </div>
+  <div class="panel-body p-0">
+    {% if completed_interviews %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="visually-hidden">Completed assigned interviews</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">Interview</th>
+              <th scope="col">Candidate</th>
+              <th scope="col">Date</th>
+              <th scope="col">Evaluation</th>
+              <th scope="col" class="pe-3 text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for iv in completed_interviews %}
+              <tr>
+                <td class="ps-3 small fw-medium">{{ iv.title }} (Round {{ iv.round_number }})</td>
+                <td class="small">{{ iv.candidate_profile.full_name }}</td>
+                <td class="small text-muted">{{ iv.scheduled_start|date:"Y-m-d" }}</td>
+                <td>
+                  {% if iv.has_submitted_eval %}
+                    <span class="status-pill status-ready">Submitted</span>
+                  {% else %}
+                    <span class="status-pill status-warn">Evaluation Pending</span>
+                  {% endif %}
+                </td>
+                <td class="pe-3 text-end">
+                  <a href="{% url 'interviews:interviewer_workspace' iv.pk %}" class="btn btn-sm btn-outline-secondary">
+                    {% if iv.has_submitted_eval %}View / Revise{% else %}Submit Evaluation{% endif %}
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-3 small text-muted">No completed interviews yet.</div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

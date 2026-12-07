@@ -47,6 +47,69 @@
   </div>
 </div>
 
+<!-- Upcoming & Scheduled Interviews -->
+<section class="panel mb-3" aria-labelledby="cand-interviews-heading">
+  <div class="panel-header">
+    <h2 id="cand-interviews-heading" class="panel-title">Upcoming &amp; Scheduled Interviews</h2>
+  </div>
+  <div class="panel-body p-0">
+    {% if my_interviews %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="visually-hidden">Your scheduled interviews</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">Company &amp; Role</th>
+              <th scope="col">Round</th>
+              <th scope="col">Date &amp; Time (UTC)</th>
+              <th scope="col">Duration</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="pe-3 text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for iv in my_interviews %}
+              <tr>
+                <td class="ps-3">
+                  <div class="fw-medium small">{{ iv.organization.name }} &mdash; {{ iv.application.job.title }}</div>
+                  {% if iv.instructions %}
+                    <div class="small text-muted">Instructions: {{ iv.instructions }}</div>
+                  {% endif %}
+                  {% if iv.status == 'rescheduled' or iv.status == 'cancelled' %}
+                    {% if iv.status_reason %}
+                      <div class="small text-muted">Note: {{ iv.status_reason }}</div>
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td class="small">Round {{ iv.round_number }}: {{ iv.round_name }}</td>
+                <td class="small">{{ iv.scheduled_start|date:"Y-m-d H:i" }} ({{ iv.timezone_name }})</td>
+                <td class="small">{{ iv.duration_minutes }} min</td>
+                <td>
+                  <span class="status-pill {% if iv.status == 'cancelled' %}status-danger{% elif iv.status == 'rescheduled' %}status-warn{% elif iv.status == 'completed' %}status-ready{% else %}status-neutral{% endif %}">
+                    {{ iv.get_status_display }}
+                  </span>
+                </td>
+                <td class="pe-3 text-end text-nowrap">
+                  {% if iv.can_join %}
+                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-navy">Join Interview</a>
+                  {% endif %}
+                  {% if iv.status != 'cancelled' %}
+                    <a href="{% url 'interviews:download_interview_ics' iv.pk %}" class="btn btn-sm btn-outline-secondary">Add to Calendar</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-3 small text-muted">
+        No interviews scheduled yet. When an organization schedules an interview, join links and calendar invites appear here.
+      </div>
+    {% endif %}
+  </div>
+</section>
+
 <div class="row g-3">
   <div class="col-lg-7">
     <section class="panel h-100" aria-labelledby="my-applications-heading">

@@ -112,6 +112,21 @@
                     <i class="bi bi-columns-gap me-2" aria-hidden="true"></i>Compare Candidates
                   </a>
                 </li>
+                <li>
+                  <a href="{% url 'interviews:hr_interview_list' %}" class="sidebar-link {% if 'hr_interview' in request.resolver_match.url_name and 'calendar' not in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-camera-video me-2" aria-hidden="true"></i>Interviews
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'interviews:hr_interview_calendar' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_interview_calendar' %}active{% endif %}">
+                    <i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Interview Calendar
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'interviews:template_list' %}" class="sidebar-link {% if 'template_' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-list-check me-2" aria-hidden="true"></i>Interview Builder
+                  </a>
+                </li>
                 {% if is_senior_hr %}
                   <li>
                     <a href="{% url 'accounts:team_management' %}" class="sidebar-link {% if request.resolver_match.url_name == 'team_management' %}active{% endif %}">
@@ -128,6 +143,16 @@
                 <li>
                   <a href="{% url 'core:interviewer_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'interviewer_dashboard' %}active{% endif %}">
                     <i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Interviewer Dashboard
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'interviews:interviewer_calendar' %}" class="sidebar-link {% if request.resolver_match.url_name == 'interviewer_calendar' %}active{% endif %}">
+                    <i class="bi bi-calendar3 me-2" aria-hidden="true"></i>My Calendar
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'interviews:template_list' %}" class="sidebar-link {% if 'template_' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-list-check me-2" aria-hidden="true"></i>Interview Builder
                   </a>
                 </li>
               {% else %}
@@ -159,6 +184,14 @@
               {% endif %}
 
               <li class="sidebar-section-label mt-3">Account</li>
+              <li>
+                <a href="{% url 'core:notifications_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'notifications_list' %}active{% endif %}">
+                  <i class="bi bi-bell me-2" aria-hidden="true"></i>Notifications
+                  {% if unread_notifications_count %}
+                    <span class="badge bg-light text-dark ms-1">{{ unread_notifications_count }}</span>
+                  {% endif %}
+                </a>
+              </li>
               <li>
                 <a href="{% url 'accounts:profile' %}" class="sidebar-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
                   <i class="bi bi-person me-2" aria-hidden="true"></i>My Profile

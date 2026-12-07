@@ -486,11 +486,30 @@ class RecruitmentPhaseThreeTests(TestCase):
         events = CandidateTimelineEvent.objects.filter(organization=self.org_a, candidate_profile=cp)
         self.assertGreaterEqual(events.count(), 6)
 
-        # Timeline events are immutable
+        # Timeline events are immutable (instance save, bulk update, instance delete, bulk delete)
         first_event = events.first()
         with self.assertRaises(ValidationError):
             first_event.event_title = "Tampered"
             first_event.save()
+        with self.assertRaises(ValidationError):
+            CandidateTimelineEvent.objects.filter(pk=first_event.pk).update(event_title="Tampered")
+        with self.assertRaises(ValidationError):
+            first_event.delete()
+        with self.assertRaises(ValidationError):
+            CandidateTimelineEvent.objects.filter(pk=first_event.pk).delete()
+
+        # Authorized erasure path succeeds when explicitly invoked
+        erasure_candidate = CandidateProfile.objects.create(
+            organization=self.org_a, full_name="Erase Me", email="erase@example.test"
+        )
+        temp_ev = CandidateTimelineEvent.objects.create(
+            organization=self.org_a,
+            candidate_profile=erasure_candidate,
+            event_type=CandidateTimelineEvent.EventType.CANDIDATE_IMPORTED,
+            event_title="Temp event",
+        )
+        CandidateTimelineEvent.objects.filter(pk=temp_ev.pk).authorized_erase()
+        self.assertFalse(CandidateTimelineEvent.objects.filter(pk=temp_ev.pk).exists())
 
         # Candidate cannot see internal HR notes or confidential timeline event
         cand_detail_res = self.client.get(

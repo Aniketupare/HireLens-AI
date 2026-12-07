@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}{{ calendar_title }} | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">{{ calendar_title }}</h1>
+    <p class="page-subtitle mb-0">Click any scheduled interview to open details or workspace.</p>
+  </div>
+</div>
+
+<section class="panel p-3" aria-labelledby="calendar-region-heading">
+  <h2 id="calendar-region-heading" class="visually-hidden">Interview calendar</h2>
+  <div id="hirelensCalendar" data-feed-url="{{ feed_url }}"></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const calendarEl = document.getElementById("hirelensCalendar");
+    if (!calendarEl || typeof FullCalendar === "undefined") return;
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: "dayGridMonth",
+      headerToolbar: {
+        left: "prev,next today",
+        center: "title",
+        right: "dayGridMonth,timeGridWeek"
+      },
+      timeZone: "UTC",
+      events: calendarEl.dataset.feedUrl,
+      eventColor: "#17344d",
+      eventClick: (info) => {
+        if (info.event.url) {
+          info.jsEvent.preventDefault();
+          window.location.href = info.event.url;
+        }
+      }
+    });
+    calendar.render();
+  });
+</script>
+{% endblock %}

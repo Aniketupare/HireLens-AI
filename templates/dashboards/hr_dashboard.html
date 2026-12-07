@@ -12,6 +12,7 @@
   </div>
   <div class="d-flex flex-wrap gap-2">
     <a href="{% url 'recruitment:hr_job_create' %}" class="btn btn-sm btn-navy">Post Job</a>
+    <a href="{% url 'interviews:hr_schedule_interview' %}" class="btn btn-sm btn-outline-secondary">Schedule Interview</a>
     <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="btn btn-sm btn-outline-secondary">Bulk Upload Resumes</a>
     {% if membership.is_senior_hr %}
       <a href="{% url 'accounts:team_management' %}" class="btn btn-sm btn-outline-secondary">
@@ -36,17 +37,64 @@
   </div>
   <div class="col-sm-6 col-lg-3">
     <div class="panel p-3">
-      <div class="metric-label">Under Review</div>
-      <div class="metric-value">{{ under_review_count }}</div>
-    </div>
-  </div>
-  <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
       <div class="metric-label">Shortlisted</div>
       <div class="metric-value">{{ shortlisted_count }}</div>
     </div>
   </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="panel p-3">
+      <div class="metric-label">Upcoming Interviews</div>
+      <div class="metric-value">{{ upcoming_interviews|length }}</div>
+    </div>
+  </div>
 </div>
+
+<section class="panel mb-3" aria-labelledby="hr-upcoming-interviews-heading">
+  <div class="panel-header d-flex align-items-center justify-content-between">
+    <h2 id="hr-upcoming-interviews-heading" class="panel-title">Upcoming Interviews</h2>
+    <div>
+      <a href="{% url 'interviews:hr_interview_calendar' %}" class="small me-3">Calendar</a>
+      <a href="{% url 'interviews:hr_interview_list' %}" class="small">All interviews</a>
+    </div>
+  </div>
+  <div class="panel-body p-0">
+    {% if upcoming_interviews %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="visually-hidden">Upcoming interviews in {{ organization.name }}</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">Interview</th>
+              <th scope="col">Candidate</th>
+              <th scope="col">Round</th>
+              <th scope="col">Scheduled (UTC)</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="pe-3 text-end">Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for iv in upcoming_interviews %}
+              <tr>
+                <td class="ps-3 fw-medium small">{{ iv.title }}</td>
+                <td class="small">{{ iv.candidate_profile.full_name }}</td>
+                <td class="small">Round {{ iv.round_number }}: {{ iv.round_name }}</td>
+                <td class="small text-muted">{{ iv.scheduled_start|date:"Y-m-d H:i" }}</td>
+                <td><span class="status-pill status-neutral">{{ iv.get_status_display }}</span></td>
+                <td class="pe-3 text-end">
+                  <a href="{% url 'interviews:hr_interview_detail' iv.pk %}" class="small">Manage</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-3 small text-muted">
+        No upcoming interviews scheduled. Shortlist a candidate in ATS to schedule an interview.
+      </div>
+    {% endif %}
+  </div>
+</section>
 
 <div class="row g-3">
   <div class="col-lg-6">

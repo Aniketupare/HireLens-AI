@@ -305,7 +305,7 @@
   {% endif %}
 
   <!-- Coverage & Limitations -->
-  <section class="panel" aria-labelledby="gh-limits-heading">
+  <section class="panel mb-3" aria-labelledby="gh-limits-heading">
     <div class="panel-header">
       <h2 id="gh-limits-heading" class="panel-title">Analysis Coverage &amp; Limitations</h2>
     </div>
@@ -318,6 +318,48 @@
       </ul>
     </div>
   </section>
+
+  <!-- Preserved Previous GitHub Analysis Reports -->
+  {% if history %}
+    <section class="panel" aria-labelledby="gh-history-heading">
+      <div class="panel-header">
+        <h2 id="gh-history-heading" class="panel-title">Saved GitHub Analysis History ({{ history|length }})</h2>
+      </div>
+      <div class="panel-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <caption class="visually-hidden">Previous GitHub analysis snapshots</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="ps-3">Run Date</th>
+                <th scope="col">GitHub Username</th>
+                <th scope="col">Status</th>
+                <th scope="col">Skill Evidence</th>
+                <th scope="col" class="pe-3 text-end">Report</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in history %}
+                <tr>
+                  <td class="ps-3 small">{{ item.created_at|date:"Y-m-d H:i" }} UTC</td>
+                  <td class="small">{{ item.github_username|default:"-" }}</td>
+                  <td class="small">{{ item.get_availability_status_display }}</td>
+                  <td class="small">{{ item.skill_coverage.display_value|default:"N/A" }}</td>
+                  <td class="pe-3 text-end">
+                    {% if item.pk == analysis.pk %}
+                      <span class="status-pill status-ready">Viewing</span>
+                    {% else %}
+                      <a href="?report={{ item.pk }}" class="btn btn-sm btn-outline-secondary">View Report</a>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  {% endif %}
 {% else %}
   <div class="empty-state">
     <p class="fw-medium mb-1">No GitHub analysis has been run yet</p>
