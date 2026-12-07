@@ -1,0 +1,105 @@
+# HireLens AI — Development Plan
+
+This plan breaks HireLens AI into sequential, verifiable phases. Each phase produces runnable functionality, backend permission enforcement, and automated tests before moving forward.
+
+---
+
+## Phase 1: Project Architecture & Initial Setup (Completed)
+
+- [x] Inspect workspace and Python environment (`Python 3.13.7`)
+- [x] Verify compatibility across Python, `Django==6.1.4`, `django-mongodb-backend==6.1.0`, `pymongo==4.20.2`, and `google-genai==3.7.0`
+- [x] Define modular Django monolith architecture and 7-app responsibilities
+- [x] Design MongoDB collections, embedded schemas, indexes, and tenant isolation model
+- [x] Define role permission matrix, recruitment workflow, and candidate timeline model
+- [x] Create initial Django project structure (`hirelens/`, `mongo_migrations/`, `core/`, `templates/`, `static/`)
+- [x] Create `requirements.txt`, `.env.example`, `.gitignore`
+- [x] Create `README.md`, `PROJECT_SPEC.md`, `DATABASE_SCHEMA.md`, `DEVELOPMENT_PLAN.md`
+- [x] Run initial Django configuration checks and Phase 1 smoke tests
+
+---
+
+## Phase 2: Authentication, Multi-Tenant Workspaces & RBAC
+
+- [ ] Implement `accounts` app: custom `User` model (`AbstractUser` + `ObjectIdAutoField`)
+- [ ] Implement login, registration, logout, and password reset views & templates
+- [ ] Implement `Organization` workspace creation and `OrganizationMembership`
+- [ ] Implement token-based HR & Interviewer `Invitation` flow and email/link acceptance
+- [ ] Implement active-organization switching and backend `@role_required` / `TenantScopeMixin` in `core`
+- [ ] Implement Super Admin workspace management view and initial RBAC/isolation tests
+- [ ] Verify `migrate` against MongoDB Atlas and run Phase 2 tests
+
+---
+
+## Phase 3: Jobs, ATS, Resume Parsing & Candidate History
+
+- [ ] Implement `recruitment` app: `JobPosting` CRUD and published job board for candidates
+- [ ] Implement `CandidateProfile` (org-scoped) and `Application` lifecycle (including reapplications)
+- [ ] Implement single & bulk PDF/DOCX `ResumeDocument` upload and parsing (`PyMuPDF`, `python-docx`)
+- [ ] Implement deterministic skill matching & breakdown against job requirements
+- [ ] Implement candidate shortlisting, side-by-side comparison view, and `TalentPoolEntry`
+- [ ] Implement append-only `CandidateTimelineEvent` service and searchable candidate history view
+- [ ] Write unit and tenant-isolation tests for recruitment and reapplication history
+
+---
+
+## Phase 4: GitHub Repository & Code Quality Analysis
+
+- [ ] Implement `github_analyzer` app: GitHub REST API client (`requests`) with rate-limit handling
+- [ ] Implement language distribution, commit activity, and README/documentation inspection
+- [ ] Implement Python code quality analysis using `radon` (complexity, maintainability) and stdlib `ast`
+- [ ] Implement explainable resume-vs-GitHub skill verification and neutral handling of missing/private GitHub profiles
+- [ ] Integrate GitHub analysis history into candidate detail view and `CandidateTimelineEvent`
+- [ ] Write mocked unit tests covering analyzed, missing-username, empty-repo, and rate-limited states
+
+---
+
+## Phase 5: Interview Management, Daily.co & Calendar Integration
+
+- [ ] Implement `interviews` app: `InterviewTemplate` custom builder and `InterviewRound` workflow
+- [ ] Implement interview scheduling, panel assignment, rescheduling, and cancellation with reasons
+- [ ] Implement one-click Daily.co private room creation (`DAILY_API_KEY`) and "Join Interview" actions on Candidate & Interviewer dashboards
+- [ ] Implement FullCalendar JSON feed + interactive calendar view and RFC 5545 `.ics` download (`icalendar`)
+- [ ] Implement structured `InterviewEvaluation` form (notes, Q&A capture, rubric scores, mandatory recommendation + mandatory reason)
+- [ ] Write scheduling, Daily.co mock, ICS generation, and evaluation validation tests
+
+---
+
+## Phase 6: Grounded AI Assistance (Gemini API)
+
+- [ ] Implement `ai_assistant` app using official `google-genai` SDK (`from google import genai`)
+- [ ] Implement grounded AI Candidate Overview and AI Skill Gap Analysis
+- [ ] Implement AI-assisted natural-language Resume Search within organization scope
+- [ ] Implement AI Interview Question Suggestions and Adaptive Follow-Up Suggestions based on interviewer-entered answers
+- [ ] Implement grounded AI Interview Summary and AI Feedback Drafts (strict non-fabrication prompts)
+- [ ] Implement AI Recruitment Assistant chat scoped to the active organization
+- [ ] Implement `AIInteractionLog` and mocked Gemini service tests
+
+---
+
+## Phase 7: Hiring Decisions, HR Approvals & Candidate Appeals
+
+- [ ] Implement `HiringDecisionThread`: internal HR-interviewer comments and clarification requests
+- [ ] Implement HR feedback draft editing and explicit approval gate before candidate visibility
+- [ ] Implement final HR hiring decision workflow (Selected / Rejected / Hold) with mandatory reasoning
+- [ ] Implement Candidate Appeal submission on rejected applications and HR appeal review workflow
+- [ ] Ensure all decision, approval, and appeal events record into `CandidateTimelineEvent` and trigger `Notification` alerts
+- [ ] Write end-to-end permission tests verifying candidates never see unapproved feedback or internal notes
+
+---
+
+## Phase 8: Offers, Onboarding & Role Dashboards
+
+- [ ] Implement `onboarding` app: `Offer` creation, digital PDF offer letter generation (`ReportLab`), and download
+- [ ] Implement candidate offer acceptance/declination and joining date management
+- [ ] Implement `OnboardingChecklist`, joining document uploads, HR document verification, and progress tracking
+- [ ] Implement polished role dashboards (Super Admin, HR, Interviewer, Candidate) with real Chart.js metrics, upcoming interviews, pending approvals, notifications, and search/filters
+- [ ] Audit UI/UX across desktop and mobile breakpoints for accessibility, empty states, and visual consistency
+
+---
+
+## Phase 9: Hardening, Render Deployment & Final Verification
+
+- [ ] Configure `render.yaml` / build script (`collectstatic`, `migrate`), Gunicorn, WhiteNoise, and persistent disk `MEDIA_ROOT`
+- [ ] Verify production security settings (`DEBUG=False`, HTTPS headers, CSRF, secret env validation)
+- [ ] Run full automated test suite, `manage.py check --deploy`, and manual end-to-end smoke walkthrough
+- [ ] Update documentation with live deployment instructions and final status

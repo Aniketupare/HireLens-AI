@@ -1,0 +1,192 @@
+# HireLens AI — Project Specification
+
+## 1. Project Overview
+
+**HireLens AI** is an AI-assisted, multi-tenant recruitment and human-led interview management platform built as a clean, modular Django monolith backed by MongoDB Atlas. It is designed for small teams and organizations to manage end-to-end hiring—from job postings and bulk resume intake to GitHub verification, multi-round human interviews via Daily.co, structured evaluations, HR-approved candidate feedback, and digital onboarding—without unnecessary architectural bloat.
+
+### 1.1 Core Design & Ethical Guardrails
+
+1. **Human-Led Interviews Only:** AI must never conduct interviews, score candidates autonomously, or replace human interviewers.
+2. **No Autonomous Hiring Decisions:** AI must never automatically select, advance, or reject candidates. Every selection/rejection recommendation requires a human decision and a mandatory written reason.
+3. **Grounded AI Assistance:** AI-generated summaries, skill-gap notes, and feedback drafts must rely strictly on available parsed resumes, GitHub analysis outputs, interviewer notes, Q&A records, and rubric evaluations. AI must not fabricate observations or unrecorded interview remarks.
+4. **Fair GitHub Evaluation:** Missing, empty, or private GitHub profiles must be reported neutrally as `"No public GitHub evidence available"` and never treated as dishonesty or negative signal.
+5. **Privacy & No Invasive Proctoring:** No facial recognition, emotion detection, gaze tracking, camera-based proctoring, or automatic interview recording.
+6. **Human-Approved Candidate Feedback:** Candidates only receive feedback after HR reviews, edits (if needed), and explicitly approves it.
+7. **Multi-Tenant Isolation:** Every organization has an isolated workspace within the shared MongoDB database. Organization-scoped queries and backend authorization checks prevent cross-tenant data access.
+8. **Preserved Candidate History:** When a candidate reapplies to the same organization, historical applications, resume versions, interview evaluations, reasons, and HR notes remain preserved in that organization's searchable candidate timeline.
+
+---
+
+## 2. Verified Technology Stack
+
+| Layer | Technology | Verified Version / Standard | Notes |
+| --- | --- | --- | --- |
+| Runtime | Python | 3.13.7 (compatible with >=3.12) | Verified against `django-mongodb-backend` 6.1.0 |
+| Web Framework | Django | `6.1.4` | Modular monolith |
+| Database | MongoDB Atlas | Shared cluster DB (`hirelens_ai`) | Organization-level logical isolation |
+| Database Integration | `django-mongodb-backend` + `pymongo` | `6.1.0` + `4.20.2` | Uses `ObjectIdAutoField`, `EmbeddedModelField`, `ArrayField` |
+| Frontend | HTML5, CSS3, Vanilla JS, Bootstrap 5 | Bootstrap 5.3.x | Server-rendered Django templates; no React/Node |
+| Charts & Calendar | Chart.js + FullCalendar + `icalendar` | `icalendar==7.3.2` + CDN assets | RFC 5545 `.ics` export + interactive calendar |
+| AI Integration | Official Google GenAI Python SDK (`google-genai`) | `3.7.0` | `from google import genai` |
+| Video Interviews | Daily.co REST API | `requests==2.34.2` | On-demand private room creation |
+| GitHub Integration | GitHub REST API v3 | `requests==2.34.2` | Public repository, language, commit, README analysis |
+| Resume Parsing | PyMuPDF + python-docx | `PyMuPDF==2.2`, `python-docx==1.2.0` | PDF & DOCX text extraction |
+| Code Quality Analysis | Radon + Python `ast` | `radon==6.0.1` + stdlib `ast` | Cyclomatic complexity, maintainability, docstrings |
+| PDF Generation | ReportLab | `reportlab==5.1.3` | Digital PDF offer letters |
+| Serving & Config | Gunicorn, WhiteNoise, python-dotenv | `27.0.1`, `6.12.0`, `1.2.4` | Render-compatible configuration |
+
+### Architecture Constraints
+
+- Single modular Django monolith—no React, Node.js, microservices, Redis, Celery, or Kubernetes.
+- All secrets stored in environment variables (`.env` locally, Render environment variables in deployment).
+- Uploaded resumes, joining documents, and generated offer PDFs stored on persistent disk (`MEDIA_ROOT`).
+
+---
+
+## 3. Project Architecture & Django Apps
+
+The platform is organized into seven focused Django apps plus the `hirelens` project configuration package and `mongo_migrations`:
+
+```text
+HireLens AI/
+├── hirelens/           # Project settings, URLs, WSGI/ASGI, Mongo AppConfigs
+├── mongo_migrations/   # ObjectIdAutoField migrations for admin, auth, contenttypes
+├── core/               # Shared base models, tenant/role decorators, notifications, healthcheck, UI shell
+├── accounts/           # Custom User model, auth flows, Organizations, Memberships, Invitations
+├── recruitment/        # Jobs, Candidate profiles, Applications, Resumes, Shortlisting, Talent pool, Timeline
+├── github_analyzer/    # GitHub REST client, Radon/AST analyzer, skill verification evidence
+├── interviews/         # Interview builder, rounds, scheduling, Daily.co rooms, ICS, evaluations, decisions/appeals
+├── ai_assistant/       # Grounded Gemini SDK services (overview, Q&A, summary, feedback draft, search, chat)
+├── onboarding/         # Offer creation, ReportLab PDF offers, acceptance/decline, joining docs, checklist
+├── templates/          # Base layout and per-app HTML5/Bootstrap 5 templates
+└── static/             # Custom CSS, vanilla JS modules
+```
+
+### App Responsibilities
+
+1. **`core`**:
+   - Abstract `TimeStampedModel` and `OrganizationScopedModel` base classes.
+   - Backend permission mixins/decorators (`@role_required`, `@org_required`, `TenantScopeMixin`).
+   - `Notification` model & delivery helper (in-app notifications + optional SMTP alerts).
+   - Shared timeline event emitter (`record_timeline_event()`).
+   - Health check endpoint (`/health/`) and role-based dashboard dispatcher.
+2. **`accounts`**:
+   - Custom `User` model (`AbstractUser` with `ObjectIdAutoField`, email login support).
+   - Login, registration (candidate self-registration & organization onboarding), logout, password reset.
+   - `Organization` workspace model, `OrganizationMembership` (user + org + role + status), and token-based `Invitation` workflow for HR and Interviewers.
+   - Super Admin workspace oversight (view/toggle organizations and platform health).
+3. **`recruitment`**:
+   - `JobPosting` CRUD, publish/pause/close lifecycle, required/preferred skills, interview round plan.
+   - `CandidateProfile` (org-scoped) and `Application` (job-specific, supporting multiple historical applications per candidate).
+   - Single and bulk PDF/DOCX `ResumeDocument` upload, text extraction via PyMuPDF/python-docx, skill matching against job requirements, and version history.
+   - Shortlisting, side-by-side candidate comparison, searchable `TalentPoolEntry`, and `CandidateTimelineEvent` audit history.
+4. **`github_analyzer`**:
+   - Public GitHub profile/repository fetcher via GitHub REST API.
+   - Language breakdown, commit recency/frequency metrics, repository documentation checks.
+   - Python repository code analysis using `radon` (cyclomatic complexity, maintainability index) and Python `ast` (functions/classes/docstrings/type-hint signals).
+   - Explainable resume-vs-GitHub skill verification with neutral handling when no GitHub profile or public repos exist.
+5. **`interviews`**:
+   - `InterviewTemplate` (custom structured question & rubric blocks).
+   - `InterviewRound` definitions per job and per application.
+   - `Interview` scheduling (panel assignment, date/time, timezone, rescheduling, cancellation).
+   - One-click private Daily.co room provisioning (`DAILY_API_KEY`) and direct "Join Interview" links for assigned interviewers and the candidate.
+   - FullCalendar JSON feed and downloadable `.ics` calendar invites.
+   - `InterviewEvaluation` (interviewer notes, asked questions & candidate answers, rubric scores, selection/rejection recommendation with **mandatory written reason**).
+   - `HiringDecisionThread` (HR-interviewer comments, HR clarification requests, final HR decision, AI-drafted & HR-edited/approved candidate feedback, candidate appeal submission & HR appeal review).
+6. **`ai_assistant`**:
+   - Encapsulated `GeminiClient` using `google-genai` (`genai.Client(api_key=settings.GEMINI_API_KEY)`).
+   - Grounded prompt builders with strict non-fabrication instructions for:
+     - AI Candidate Overview
+     - AI Resume Analysis & Skill Gap Analysis
+     - AI Resume Search (natural-language query matching across org resumes)
+     - AI Interview Question Suggestions & Adaptive Follow-Up Questions (based on interviewer-entered candidate answers)
+     - AI Interview Summary & AI Feedback Drafts
+     - AI Recruitment Assistant chat scoped to the user's organization
+   - `AIInteractionLog` for auditability and transparency.
+7. **`onboarding`**:
+   - `Offer` management (compensation summary, role, joining date, expiration, status).
+   - ReportLab digital PDF offer letter generation and download.
+   - Candidate offer acceptance/rejection workflow.
+   - `OnboardingChecklist` and tasks: joining document uploads, HR document verification (`pending` / `verified` / `rejected_reupload`), and onboarding progress tracking.
+
+---
+
+## 4. User Roles & Permission Matrix
+
+Four distinct roles operate across the platform. Permissions are enforced on every backend view/endpoint, never solely in templates.
+
+| Capability / Module | Super Admin | HR / Org Admin | Interviewer | Candidate |
+| --- | --- | --- | --- | --- |
+| Platform-wide org list & status toggle | Yes | No | No | No |
+| Register / manage own Organization settings | Yes (all) | Yes (own org) | No | No |
+| Invite HR / Interviewer members | Yes (any org) | Yes (own org) | No | No |
+| Create / edit / close Job Postings | No (read-only audit) | Yes (own org) | View assigned | View published |
+| Browse public jobs & submit Application | No | No | No | Yes |
+| Bulk upload / parse Resumes | No | Yes (own org) | No | Own resume only |
+| Run AI Resume Search / Candidate Comparison | No | Yes (own org) | No | No |
+| Shortlist / manage Talent Pool | No | Yes (own org) | No | No |
+| View Candidate Full Org History / Reapplications | No | Yes (own org) | Assigned context only | Own applications |
+| Trigger / view GitHub Analysis | No | Yes (own org) | Assigned candidates | Own analysis summary (if shared/public) |
+| Build Interview Templates & Rounds | No | Yes (own org) | View/suggest | No |
+| Schedule / Reschedule / Cancel Interviews | No | Yes (own org) | View assigned | View own |
+| Provision Daily.co Room & Join Interview | No | Yes (own org) | Assigned interviews | Own interviews |
+| Use AI Interview & Follow-up Suggestions | No | Yes (own org) | Assigned interviews | No |
+| Submit Interview Notes & Recommendation + Reason | No | View / comment | Assigned interviews | No |
+| Request Interviewer Clarification | No | Yes (own org) | Respond to own | No |
+| Edit & Approve Candidate Feedback | No | Yes (own org) | No | View approved only |
+| Final Hiring Decision (Select / Reject) | No | Yes (own org) | No | View own status |
+| Submit / Review Candidate Appeal | No | Review (own org) | Read-only context | Submit (own rejected app) |
+| Create Offer, Generate PDF & Verify Joining Docs | No | Yes (own org) | No | Accept/Decline & Upload Docs |
+| View In-App Notifications | Yes (platform) | Yes (own org) | Yes (own) | Yes (own) |
+
+### Multi-Tenant Isolation Rules
+
+1. Every tenant-owned collection carries `organization_id`.
+2. Authenticated HR and Interviewer sessions track an active `organization_id` verified against `OrganizationMembership(user=request.user, organization_id=..., is_active=True)`.
+3. Every queryset in HR and Interviewer views filters explicitly by `organization_id`.
+4. Interviewers are additionally scoped to interviews/applications where they are assigned on the interview panel (or explicitly tagged in a clarification thread).
+5. Candidates may belong to applications across multiple organizations, but each `Application` belongs strictly to one `organization_id`; candidates can only view their own applications, interview links, approved feedback, and offers—never internal HR/interviewer notes or other candidates' data.
+6. Super Admin manages organizations and global health without exposing private organization candidate evaluations to unauthorized tenants.
+
+---
+
+## 5. Recruitment Workflow & Candidate History Model
+
+### 5.1 Application Lifecycle States
+
+```text
+[Applied]
+   ├──> [Screening] ──> [Shortlisted] ──> [Interviewing]
+   │                                           │
+   │                                           ├──> [Pending Decision / Clarification]
+   │                                           │         │
+   │                                           │         ├──> [Offer Extended] ──> [Offer Accepted] ──> [Onboarding] ──> [Hired]
+   │                                           │         │                     └──> [Offer Declined]
+   │                                           │         └──> [Rejected] ──> (Optional) [Appeal Submitted] ──> [Appeal Reviewed]
+   └──> [Rejected] (with mandatory reason) ────┴───────────────────────────────────────────────────────────────────────────────────┘
+   └──> [Withdrawn] (by Candidate)
+   └──> [Talent Pool] (archived for future roles)
+```
+
+### 5.2 Candidate History & Reapplication Preservation
+
+- A `CandidateProfile` is uniquely keyed by `(organization_id, email)` within an organization.
+- Each job submission creates a new `Application` document linked to that `CandidateProfile` and `JobPosting`.
+- Resumes are stored as immutable versioned `ResumeDocument` records (`version_number` incremented per candidate/application).
+- Every significant state change, resume upload, GitHub analysis run, interview scheduled/rescheduled/cancelled, evaluation submitted, clarification requested/answered, feedback approved, appeal submitted/resolved, offer issued/accepted/declined, and onboarding milestone writes an append-only `CandidateTimelineEvent` document containing:
+  - `organization_id`, `candidate_profile_id`, `application_id` (optional for profile-level events)
+  - `event_type`, `title`, `description`
+  - `actor_id`, `actor_role`, `actor_name_snapshot`
+  - `metadata` (JSON payload: old/new status, reason, round number, score summary, document version)
+  - `visibility` (`internal_hr`, `panel`, `candidate_visible`)
+  - `created_at`
+- Authorized HR users can search and filter the complete historical timeline across all past and current applications of a candidate within their organization.
+
+---
+
+## 6. UI/UX Standards
+
+- **Layout:** Persistent left sidebar navigation + top context bar + structured main content area. Collapses cleanly on mobile viewports.
+- **Palette:** Deep Navy (`#0f2537`, `#17344d`, `#224b6e`), crisp White surfaces (`#ffffff`), Neutral Grey canvas (`#f4f6f8`), subtle borders (`#dce2e8`), muted semantic status pills.
+- **Components:** Simple data tables with column headers and clear sorting/filtering, compact forms with explicit `<label>` elements, empty states explaining the next action, loading indicators for async AI/GitHub calls, and clear inline validation/error states.
+- **Forbidden Visual Patterns:** No neon accents, no glassmorphism, no excessive gradients, no decorative emojis, no oversized marketing hero sections, no fabricated metrics or placeholder charts.

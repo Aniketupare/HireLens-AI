@@ -1,0 +1,27 @@
+# Core Framework & MongoDB Official Backend (Python 3.12+ / verified on Python 3.13.7)
+Django==6.1.4
+django-mongodb-backend==6.1.0
+pymongo==4.20.2
+
+# Environment & Production Serving (Render-compatible)
+python-dotenv==1.2.4
+whitenoise==6.12.0
+gunicorn==27.0.1
+
+# AI Integration (Official Google GenAI SDK)
+google-genai==3.7.0
+
+# HTTP Client (Daily.co REST API & GitHub REST API)
+requests==2.34.2
+
+# Resume Parsing
+PyMuPDF==2.2
+python-docx==1.2.0
+
+# Code Quality Analysis (Python AST is stdlib)
+radon==6.0.1
+
+# PDF Offer Letters & Calendar ICS Generation
+reportlab==5.1.3
+icalendar==7.3.2
+Pillow==13.0.0
