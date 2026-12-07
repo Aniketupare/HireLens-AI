@@ -930,6 +930,16 @@ def review_candidate_appeal(
             decision_obj.save()
 
             _sync_application_status_from_decision(app, revised_decision)
+            if revised_decision != HiringDecision.Decision.SELECTED:
+                from onboarding.models import OfferLetter
+
+                for stale_offer in OfferLetter.objects.filter(
+                    application=app, is_active=True, status__in=OfferLetter.ACTIVE_STATUSES
+                ):
+                    stale_offer.status = OfferLetter.Status.WITHDRAWN
+                    stale_offer.is_active = False
+                    stale_offer.withdrawal_reason = "Invalidated after hiring decision revision."
+                    stale_offer.save()
             fb = CandidateFeedback.objects.filter(application=app).first()
             if fb is not None:
                 fb.invalidate_approval()

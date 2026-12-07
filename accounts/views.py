@@ -469,6 +469,21 @@ def super_admin_dashboard(request):
     total_users = User.objects.count()
     active_users = User.objects.filter(is_active=True).count()
 
+    from onboarding.models import OfferLetter
+    from recruitment.models import Job, JobApplication
+
+    total_jobs = Job.objects.count()
+    published_jobs = Job.objects.filter(status=Job.Status.PUBLISHED).count()
+    total_applications = JobApplication.objects.count()
+    total_offers_issued = OfferLetter.objects.filter(
+        status__in=[
+            OfferLetter.Status.ISSUED,
+            OfferLetter.Status.ACCEPTED,
+            OfferLetter.Status.DECLINED,
+        ]
+    ).count()
+    total_hired = JobApplication.objects.filter(status=JobApplication.Status.HIRED).count()
+
     return render(
         request,
         "dashboards/super_admin_dashboard.html",
@@ -479,6 +494,11 @@ def super_admin_dashboard(request):
             "active_orgs": active_orgs,
             "total_users": total_users,
             "active_users": active_users,
+            "total_jobs": total_jobs,
+            "published_jobs": published_jobs,
+            "total_applications": total_applications,
+            "total_offers_issued": total_offers_issued,
+            "total_hired": total_hired,
         },
     )
 

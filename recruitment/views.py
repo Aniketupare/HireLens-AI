@@ -41,6 +41,7 @@ from .forms import (
     JobApplicationForm,
     JobForm,
     SingleResumeUploadForm,
+    TalentPoolAddForm,
 )
 from .models import (
     CandidateProfile,
@@ -49,6 +50,7 @@ from .models import (
     Job,
     JobApplication,
     ResumeDocument,
+    TalentPoolEntry,
 )
 from .resume_parser import ResumeValidationError
 from .services import (
@@ -563,6 +565,23 @@ def hr_candidate_detail(request, candidate_id):
         .filter(organization=org, candidate_profile=candidate)
         .order_by("-submitted_at")
     )
+    from onboarding.models import OfferLetter, OnboardingRecord
+
+    active_talent_pool_entry = TalentPoolEntry.objects.filter(
+        organization=org,
+        candidate_profile=candidate,
+        status=TalentPoolEntry.Status.ACTIVE,
+    ).first()
+    candidate_offers = list(
+        OfferLetter.objects.select_related("application__job")
+        .filter(organization=org, candidate_profile=candidate)
+        .order_by("-version_number", "-created_at")
+    )
+    candidate_onboardings = list(
+        OnboardingRecord.objects.select_related("application__job")
+        .filter(organization=org, candidate_profile=candidate)
+        .order_by("-created_at")
+    )
 
     return render(
         request,
@@ -590,6 +609,10 @@ def hr_candidate_detail(request, candidate_id):
             "candidate_feedbacks": candidate_feedbacks,
             "candidate_clarifications": candidate_clarifications,
             "candidate_appeals": candidate_appeals,
+            "active_talent_pool_entry": active_talent_pool_entry,
+            "talent_pool_form": TalentPoolAddForm(applications=applications, candidate=candidate),
+            "candidate_offers": candidate_offers,
+            "candidate_onboardings": candidate_onboardings,
         },
     )
 
@@ -1105,6 +1128,19 @@ def candidate_application_detail(request, application_id):
     can_appeal = (
         application.status == JobApplication.Status.REJECTED and not has_open_appeal
     )
+    from onboarding.models import OfferLetter, OnboardingRecord
+
+    issued_offer = OfferLetter.objects.filter(
+        application=application,
+        status__in=[
+            OfferLetter.Status.ISSUED,
+            OfferLetter.Status.ACCEPTED,
+            OfferLetter.Status.DECLINED,
+            OfferLetter.Status.EXPIRED,
+            OfferLetter.Status.WITHDRAWN,
+        ],
+    ).order_by("-version_number").first()
+    onboarding_record = OnboardingRecord.objects.filter(application=application).first()
 
     return render(
         request,
@@ -1116,6 +1152,8 @@ def candidate_application_detail(request, application_id):
             "appeals": appeals,
             "can_appeal": can_appeal,
             "appeal_form": CandidateAppealForm(),
+            "issued_offer": issued_offer,
+            "onboarding_record": onboarding_record,
         },
     )
 
@@ -1139,6 +1177,16 @@ def candidate_application_withdraw(request, application_id):
     application.is_shortlisted = False
     application.save(update_fields=["status", "is_shortlisted", "updated_at"])
 
+    from onboarding.models import OfferLetter
+
+    for stale_offer in OfferLetter.objects.filter(
+        application=application, is_active=True, status__in=OfferLetter.ACTIVE_STATUSES
+    ):
+        stale_offer.status = OfferLetter.Status.WITHDRAWN
+        stale_offer.is_active = False
+        stale_offer.withdrawal_reason = "Candidate withdrew application."
+        stale_offer.save()
+
     record_timeline_event(
         organization=application.organization,
         candidate_profile=application.candidate_profile,
@@ -1153,3 +1201,161 @@ def candidate_application_withdraw(request, application_id):
     )
     messages.info(request, f"Your application for {application.job.title} has been withdrawn.")
     return redirect("recruitment:candidate_applications")
+
+
+# ---------------------------------------------------------------------------
+# Phase 8: Organization-Scoped Talent Pool Management
+# ---------------------------------------------------------------------------
+
+
+@org_role_required(
+    OrganizationMembership.Role.SENIOR_HR,
+    OrganizationMembership.Role.HR,
+)
+def hr_talent_pool_list(request):
+    org = request.active_org
+    q = request.GET.get("q", "").strip()
+    skill_filter = request.GET.get("skill", "").strip()
+    job_filter = request.GET.get("job_id", "").strip()
+    status_filter = request.GET.get("status", TalentPoolEntry.Status.ACTIVE).strip()
+    if status_filter not in {TalentPoolEntry.Status.ACTIVE, TalentPoolEntry.Status.ARCHIVED, "all"}:
+        status_filter = TalentPoolEntry.Status.ACTIVE
+
+    qs = scope_to_organization(
+        TalentPoolEntry.objects.select_related(
+            "candidate_profile", "source_application__job", "added_by", "archived_by"
+        ).prefetch_related("candidate_profile__applications__job"),
+        org,
+    )
+    if status_filter in {TalentPoolEntry.Status.ACTIVE, TalentPoolEntry.Status.ARCHIVED}:
+        qs = qs.filter(status=status_filter)
+    if q:
+        qs = qs.filter(
+            Q(candidate_profile__full_name__icontains=q)
+            | Q(candidate_profile__email__icontains=q)
+            | Q(reason__icontains=q)
+            | Q(internal_notes__icontains=q)
+        )
+
+    entries = list(qs.order_by("-updated_at"))
+    if skill_filter:
+        low = skill_filter.lower()
+        entries = [
+            e
+            for e in entries
+            if any(low in s.lower() for s in (e.skills_tags or []))
+            or any(low in s.lower() for s in (e.candidate_profile.technical_skills or []))
+            or any(low in str(exp).lower() for exp in (e.candidate_profile.experience or []))
+        ]
+    if job_filter:
+        entries = [
+            e
+            for e in entries
+            if (e.source_application and str(e.source_application.job_id) == job_filter)
+            or any(str(a.job_id) == job_filter for a in e.candidate_profile.applications.all())
+        ]
+
+    open_jobs = list(
+        Job.objects.filter(organization=org, status=Job.Status.PUBLISHED).order_by("-created_at")
+    )
+    all_org_jobs = list(Job.objects.filter(organization=org).order_by("-created_at"))
+    return render(
+        request,
+        "recruitment/hr_talent_pool_list.html",
+        {
+            "entries": entries,
+            "q": q,
+            "skill_filter": skill_filter,
+            "job_filter": job_filter,
+            "status_filter": status_filter,
+            "open_jobs": open_jobs,
+            "all_org_jobs": all_org_jobs,
+        },
+    )
+
+
+@require_POST
+@org_role_required(
+    OrganizationMembership.Role.SENIOR_HR,
+    OrganizationMembership.Role.HR,
+)
+def hr_talent_pool_add(request, candidate_id):
+    org = request.active_org
+    candidate = get_org_object_or_404(CandidateProfile, org, pk=candidate_id)
+    apps = list(
+        JobApplication.objects.select_related("job").filter(
+            organization=org, candidate_profile=candidate
+        )
+    )
+    form = TalentPoolAddForm(request.POST, applications=apps, candidate=candidate)
+    if form.is_valid():
+        source_app = None
+        if parsed_app_id := parse_object_id(form.cleaned_data.get("source_application", "")):
+            source_app = get_org_object_or_404(
+                JobApplication, org, pk=parsed_app_id, candidate_profile=candidate
+            )
+        tags = normalize_skill_list(form.cleaned_data.get("skills_tags_text", ""))
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        try:
+            entry = TalentPoolEntry.objects.create(
+                organization=org,
+                candidate_profile=candidate,
+                source_application=source_app,
+                skills_tags=tags,
+                reason=form.cleaned_data["reason"],
+                internal_notes=form.cleaned_data.get("internal_notes", ""),
+                status=TalentPoolEntry.Status.ACTIVE,
+                added_by=request.user,
+            )
+            record_timeline_event(
+                organization=org,
+                candidate_profile=candidate,
+                application=source_app,
+                event_type=CandidateTimelineEvent.EventType.TALENT_POOL_ADDED,
+                event_title=f"Added to {org.name} Talent Pool",
+                event_description=entry.reason,
+                details={"talent_pool_entry_id": str(entry.pk), "tags": tags},
+                responsible_user=request.user,
+                is_candidate_visible=False,
+            )
+            messages.success(request, f"Added {candidate.full_name} to the talent pool.")
+        except DjangoValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+    else:
+        for errs in form.errors.values():
+            for err in errs:
+                messages.error(request, err)
+    return redirect("recruitment:hr_candidate_detail", candidate_id=candidate.pk)
+
+
+@require_POST
+@org_role_required(
+    OrganizationMembership.Role.SENIOR_HR,
+    OrganizationMembership.Role.HR,
+)
+def hr_talent_pool_archive(request, entry_id):
+    org = request.active_org
+    entry = get_org_object_or_404(
+        TalentPoolEntry.objects.select_related("candidate_profile", "source_application"),
+        org,
+        pk=entry_id,
+    )
+    if entry.status != TalentPoolEntry.Status.ARCHIVED:
+        entry.status = TalentPoolEntry.Status.ARCHIVED
+        entry.archived_by = request.user
+        entry.archived_at = timezone.now()
+        entry.save()
+        record_timeline_event(
+            organization=org,
+            candidate_profile=entry.candidate_profile,
+            application=entry.source_application,
+            event_type=CandidateTimelineEvent.EventType.TALENT_POOL_ARCHIVED,
+            event_title=f"Archived from {org.name} Talent Pool",
+            details={"talent_pool_entry_id": str(entry.pk)},
+            responsible_user=request.user,
+            is_candidate_visible=False,
+        )
+        messages.info(request, f"Archived {entry.candidate_profile.full_name} from talent pool.")
+    next_url = request.POST.get("next") or request.META.get("HTTP_REFERER")
+    return redirect(next_url or "recruitment:hr_talent_pool_list")

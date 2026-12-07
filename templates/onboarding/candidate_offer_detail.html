@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}{{ offer.reference_number }} | My Offer Letter | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Offer Letter: {{ offer.job_title }}</h1>
+    <p class="page-subtitle mb-0">
+      {{ offer.organization.name }} &bull; Reference {{ offer.reference_number }} (v{{ offer.version_number }})
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if offer.pdf_file %}
+      <a href="{% url 'onboarding:offer_pdf_preview' offer.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Preview PDF</a>
+      <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}" class="btn btn-sm btn-outline-secondary">Download PDF</a>
+    {% endif %}
+    <a href="{% url 'onboarding:candidate_offers_list' %}" class="btn btn-sm btn-outline-secondary">My Offers</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <section class="panel mb-3" aria-labelledby="offer-summary-heading">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="offer-summary-heading" class="panel-title">Offer Terms</h2>
+        <span class="status-pill {% if offer.status == 'accepted' %}status-ready{% elif offer.status == 'issued' %}status-warn{% elif offer.status == 'declined' or offer.status == 'withdrawn' or offer.status == 'expired' %}status-danger{% else %}status-muted{% endif %}">
+          {{ offer.get_status_display }}
+        </span>
+      </div>
+      <div class="panel-body small">
+        <dl class="row mb-3">
+          <dt class="col-sm-4 text-muted">Role Title</dt>
+          <dd class="col-sm-8">{{ offer.job_title }}</dd>
+          <dt class="col-sm-4 text-muted">Department</dt>
+          <dd class="col-sm-8">{{ offer.department|default:"-" }}</dd>
+          <dt class="col-sm-4 text-muted">Employment Type</dt>
+          <dd class="col-sm-8">{{ offer.get_employment_type_display }}</dd>
+          <dt class="col-sm-4 text-muted">Work Location</dt>
+          <dd class="col-sm-8">{{ offer.work_location|default:"-" }}</dd>
+          <dt class="col-sm-4 text-muted">Compensation</dt>
+          <dd class="col-sm-8 fw-semibold">{{ offer.currency }} {{ offer.compensation_amount }} ({{ offer.get_compensation_period_display }})</dd>
+          {% if offer.compensation_notes %}
+            <dt class="col-sm-4 text-muted">Compensation Notes</dt>
+            <dd class="col-sm-8">{{ offer.compensation_notes }}</dd>
+          {% endif %}
+          <dt class="col-sm-4 text-muted">Proposed Joining Date</dt>
+          <dd class="col-sm-8">{{ offer.joining_date|date:"Y-m-d"|default:"TBD" }}</dd>
+          <dt class="col-sm-4 text-muted">Offer Expiry Date</dt>
+          <dd class="col-sm-8">{{ offer.expiry_date|date:"Y-m-d"|default:"No expiry set" }}</dd>
+          <dt class="col-sm-4 text-muted">Reporting Manager</dt>
+          <dd class="col-sm-8">{{ offer.reporting_manager|default:"-" }}</dd>
+          <dt class="col-sm-4 text-muted">Issued On</dt>
+          <dd class="col-sm-8">{{ offer.issued_at|date:"Y-m-d H:i"|default:"-" }} UTC</dd>
+        </dl>
+
+        {% if offer.terms_and_conditions %}
+          <div class="p-3 bg-light rounded border">
+            <div class="fw-medium mb-1">Terms &amp; Conditions</div>
+            <div style="white-space: pre-wrap;">{{ offer.terms_and_conditions }}</div>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-5">
+    <section class="panel" aria-labelledby="offer-response-heading">
+      <div class="panel-header">
+        <h2 id="offer-response-heading" class="panel-title">Candidate Decision &amp; Onboarding</h2>
+      </div>
+      <div class="panel-body small">
+        {% if offer.status == 'issued' %}
+          {% if is_expired %}
+            <div class="alert alert-warning py-2 mb-0">
+              This offer expired on {{ offer.expiry_date|date:"Y-m-d" }} and can no longer be accepted. Please contact HR for next steps.
+            </div>
+          {% else %}
+            <p class="text-muted">Review your terms and official PDF offer letter before submitting your response.</p>
+            <form method="post" class="mb-3">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="accept">
+              <button type="submit" class="btn btn-navy btn-sm w-100">Accept Offer Letter</button>
+            </form>
+            <form method="post" class="border-top pt-3">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="decline">
+              <label for="declineReasonInput" class="form-label small fw-medium mb-1">Decline Reason (optional)</label>
+              <textarea id="declineReasonInput" name="decline_reason" rows="2" class="form-control form-control-sm mb-2" placeholder="Share reason for declining..."></textarea>
+              <button type="submit" class="btn btn-outline-danger btn-sm w-100">Decline Offer</button>
+            </form>
+          {% endif %}
+        {% elif offer.status == 'accepted' %}
+          <p class="text-success fw-medium mb-2">
+            Accepted on {{ offer.accepted_at|date:"Y-m-d H:i" }} UTC.
+          </p>
+          {% if onboarding_record %}
+            <a href="{% url 'onboarding:candidate_onboarding_detail' onboarding_record.pk %}" class="btn btn-sm btn-navy">
+              Open My Onboarding Checklist &amp; Documents
+            </a>
+          {% else %}
+            <p class="text-muted mb-0">HR will initiate your onboarding checklist and joining document requests shortly.</p>
+          {% endif %}
+        {% elif offer.status == 'declined' %}
+          <p class="text-danger mb-1">Declined on {{ offer.declined_at|date:"Y-m-d H:i" }} UTC.</p>
+          {% if offer.decline_reason %}<p class="text-muted mb-0">Reason: {{ offer.decline_reason }}</p>{% endif %}
+        {% elif offer.status == 'withdrawn' %}
+          <p class="text-danger mb-1">This offer was withdrawn by {{ offer.organization.name }}.</p>
+          {% if offer.withdrawal_reason %}<p class="text-muted mb-0">{{ offer.withdrawal_reason }}</p>{% endif %}
+        {% else %}
+          <p class="text-muted mb-0">Current status: {{ offer.get_status_display }}.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

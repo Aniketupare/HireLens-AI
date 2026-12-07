@@ -35,6 +35,16 @@
   </div>
 </div>
 
+<div class="panel p-3 mb-4">
+  <div class="small text-muted">
+    <strong>Platform Aggregate Summary:</strong>
+    Jobs: <strong>{{ total_jobs }}</strong> ({{ published_jobs }} published) &bull;
+    Applications: <strong>{{ total_applications }}</strong> &bull;
+    Offers Issued: <strong>{{ total_offers_issued }}</strong> &bull;
+    Confirmed Hires: <strong>{{ total_hired }}</strong>
+  </div>
+</div>
+
 <search class="mb-3">
   <form method="get" class="d-flex gap-2" style="max-width: 420px;">
     <label for="orgSearchInput" class="visually-hidden">Search organizations</label>

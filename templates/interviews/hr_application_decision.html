@@ -211,6 +211,13 @@
               </ul>
             </div>
           {% endif %}
+          {% if decision_obj.decision == 'selected' %}
+            <div class="mt-3 pt-2 border-top">
+              <a href="{% url 'onboarding:hr_offer_create' application.pk %}" class="btn btn-sm btn-navy">
+                Prepare / Open Offer Letter
+              </a>
+            </div>
+          {% endif %}
         {% else %}
           {% if decision_obj %}
             <div class="alert alert-light border py-2 mb-3">

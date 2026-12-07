@@ -1,9 +1,21 @@
+from datetime import timedelta
 import secrets
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
 
 from accounts.models import Organization, OrganizationMembership, User
+from interviews.decision_services import save_hiring_decision
+from interviews.models import HiringDecision
+from onboarding.models import OfferLetter, OnboardingRecord
+from onboarding.services import (
+    approve_offer,
+    initiate_onboarding,
+    issue_offer,
+    respond_to_offer,
+    save_offer_draft,
+)
 from recruitment.models import (
     CandidatePersonalProfile,
     CandidateProfile,
@@ -11,6 +23,7 @@ from recruitment.models import (
     InternalNote,
     Job,
     JobApplication,
+    TalentPoolEntry,
 )
 from recruitment.services import compute_skill_overlap, record_timeline_event
 
@@ -252,7 +265,7 @@ class Command(BaseCommand):
                 application=app1,
                 author=ns_hr,
                 author_name=ns_hr.full_name,
-                content="Strong backend project background; ready for Phase 5 interview scheduling.",
+                content="Strong backend project background; ready for technical interview scheduling.",
             )
 
         cp2, _ = CandidateProfile.objects.get_or_create(
@@ -304,12 +317,145 @@ class Command(BaseCommand):
                 is_candidate_visible=True,
             )
 
+        # Phase 8 Demo Records: Talent Pool, Senior-HR Approved Decision, Offer PDF, Onboarding
+        if not TalentPoolEntry.objects.filter(
+            organization=org1,
+            candidate_profile=cp1,
+            status=TalentPoolEntry.Status.ACTIVE,
+        ).exists():
+            TalentPoolEntry.objects.create(
+                organization=org1,
+                candidate_profile=cp1,
+                source_application=app1,
+                skills_tags=["Python", "Django", "MongoDB", "Docker"],
+                reason="Strong backend architecture fit; keep engaged for platform openings.",
+                internal_notes="Verified open-source tooling interest.",
+                added_by=ns_hr,
+            )
+            record_timeline_event(
+                organization=org1,
+                candidate_profile=cp1,
+                application=app1,
+                event_type=CandidateTimelineEvent.EventType.TALENT_POOL_ADDED,
+                event_title="Saved to Northstar Talent Pool",
+                responsible_user=ns_hr,
+                is_candidate_visible=False,
+            )
+
+        cand3, _ = ensure_user("elena.vance@candidate.demo", "Elena Vance", phone="555-0196")
+        CandidatePersonalProfile.objects.get_or_create(
+            user=cand3,
+            defaults={
+                "location": "Denver, CO",
+                "professional_summary": "Reliability engineer experienced with Python, Linux, CI/CD, and observability.",
+                "technical_skills": ["Python", "Linux", "Docker", "CI/CD", "MongoDB"],
+                "education": ["B.S. Computer Engineering (2020)"],
+                "experience": ["Site Reliability Engineer at Summit Cloud (2021-2025)"],
+                "projects": ["Automated incident runbook CLI"],
+            },
+        )
+        cp3, _ = CandidateProfile.objects.get_or_create(
+            organization=org1,
+            email=cand3.email,
+            defaults={
+                "user": cand3,
+                "full_name": cand3.full_name,
+                "phone": cand3.phone,
+                "location": "Denver, CO",
+                "technical_skills": ["Python", "Linux", "Docker", "CI/CD", "MongoDB"],
+                "experience": ["Site Reliability Engineer at Summit Cloud (2021-2025)"],
+                "education": ["B.S. Computer Engineering (2020)"],
+                "source": CandidateProfile.Source.CANDIDATE_PORTAL,
+            },
+        )
+        matched3, missing3, pct3 = compute_skill_overlap(job2.required_skills, cp3.technical_skills)
+        app3, app3_created = JobApplication.objects.get_or_create(
+            job=job2,
+            candidate_profile=cp3,
+            defaults={
+                "organization": org1,
+                "status": JobApplication.Status.SHORTLISTED,
+                "is_shortlisted": True,
+                "matched_skills": matched3,
+                "missing_required_skills": missing3,
+                "skill_match_percent": pct3,
+            },
+        )
+        if app3_created:
+            record_timeline_event(
+                organization=org1,
+                candidate_profile=cp3,
+                application=app3,
+                event_type=CandidateTimelineEvent.EventType.CANDIDATE_APPLIED,
+                event_title=f"Applied for {job2.title}",
+                new_status=JobApplication.Status.APPLIED,
+                responsible_user=cand3,
+                is_candidate_visible=True,
+            )
+
+        if not HiringDecision.objects.filter(application=app3).exists():
+            save_hiring_decision(
+                application=app3,
+                actor=ns_senior,
+                actor_role=OrganizationMembership.Role.SENIOR_HR,
+                decision=HiringDecision.Decision.SELECTED,
+                decision_reason="Demonstrated production reliability ownership across Python automation and Linux systems.",
+                action="approve",
+            )
+            app3.refresh_from_db()
+        elif app3.status == JobApplication.Status.SHORTLISTED:
+            app3.status = JobApplication.Status.SELECTED
+            app3.save(update_fields=["status", "updated_at"])
+
+        if not OfferLetter.objects.filter(application=app3).exists():
+            today = timezone.localdate()
+            demo_offer = save_offer_draft(
+                application=app3,
+                actor=ns_hr,
+                actor_role=OrganizationMembership.Role.HR,
+                job_title=job2.title,
+                department=job2.department,
+                employment_type=job2.employment_type,
+                work_location=job2.location,
+                compensation_amount=132000.0,
+                currency="USD",
+                compensation_period=OfferLetter.CompensationPeriod.ANNUAL,
+                compensation_notes="Includes annual performance bonus target.",
+                joining_date=today + timedelta(days=21),
+                expiry_date=today + timedelta(days=10),
+                reporting_manager="Maya Lin (VP Engineering)",
+                terms_and_conditions="Standard full-time fictional demonstration employment terms for HireLens AI.",
+            )
+            demo_offer = approve_offer(
+                offer=demo_offer,
+                actor=ns_senior,
+                actor_role=OrganizationMembership.Role.SENIOR_HR,
+            )
+            demo_offer = issue_offer(
+                offer=demo_offer,
+                actor=ns_senior,
+                actor_role=OrganizationMembership.Role.SENIOR_HR,
+            )
+            demo_offer = respond_to_offer(
+                offer=demo_offer,
+                candidate_user=cand3,
+                response_choice="accept",
+            )
+            if not OnboardingRecord.objects.filter(application=app3).exists():
+                initiate_onboarding(
+                    offer=demo_offer,
+                    actor=ns_hr,
+                    actor_role=OrganizationMembership.Role.HR,
+                    instructions="Upload fictional sample documents and complete checklist items prior to your start date.",
+                )
+
         self.stdout.write(self.style.SUCCESS("Demo data seeded safely."))
         self.stdout.write(f"Organizations: {org1.name}, {org2.name}")
         self.stdout.write(
             "Demo accounts: senior.hr@northstar.demo, hr@northstar.demo, "
             "interviewer@northstar.demo, senior.hr@verdant.demo, hr@verdant.demo, "
-            "interviewer@verdant.demo, alex.rivera@candidate.demo, jordan.kim@candidate.demo"
+            "interviewer@verdant.demo, alex.rivera@candidate.demo, jordan.kim@candidate.demo, "
+            "elena.vance@candidate.demo"
         )
         if not supplied_password:
             self.stdout.write(f"Generated demo password for newly created users: {demo_password}")

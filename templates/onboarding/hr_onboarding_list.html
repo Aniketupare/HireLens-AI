@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Employee Onboarding | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Employee Onboarding Tracker</h1>
+    <p class="page-subtitle mb-0">Track joining dates, document verification, and onboarding completion in {{ active_org.name }}.</p>
+  </div>
+  <a href="{% url 'onboarding:hr_offers_list' %}" class="btn btn-sm btn-outline-secondary">Offer Letters</a>
+</div>
+
+<section class="panel" aria-labelledby="ob-table-heading">
+  <div class="panel-header">
+    <h2 id="ob-table-heading" class="panel-title">Onboarding Records ({{ records|length }})</h2>
+  </div>
+  <div class="panel-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <caption class="visually-hidden">Organization onboarding workflows</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="ps-3">Candidate &amp; Role</th>
+            <th scope="col">Joining Date</th>
+            <th scope="col">Checklist Progress</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="pe-3 text-end">Manage</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ob in records %}
+            <tr>
+              <td class="ps-3 small">
+                <div class="fw-medium">{{ ob.candidate_profile.full_name }}</div>
+                <div class="text-muted">{{ ob.application.job.title }}</div>
+              </td>
+              <td class="small">{{ ob.joining_date|date:"Y-m-d" }}</td>
+              <td class="small">{{ ob.progress_percent }}%</td>
+              <td>
+                <span class="status-pill {% if ob.status == 'completed' or ob.status == 'joining_confirmed' %}status-ready{% else %}status-warn{% endif %}">
+                  {{ ob.get_status_display }}
+                </span>
+              </td>
+              <td class="pe-3 text-end">
+                <a href="{% url 'onboarding:hr_onboarding_detail' ob.pk %}" class="btn btn-sm btn-outline-secondary">Review</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">No onboarding workflows initiated yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

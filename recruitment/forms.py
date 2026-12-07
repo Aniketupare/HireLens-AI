@@ -343,3 +343,45 @@ class InternalNoteForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _apply_bootstrap_classes(self)
+
+
+class TalentPoolAddForm(forms.Form):
+    source_application = forms.ChoiceField(
+        label="Relevant previous application (optional)",
+        choices=(),
+        required=False,
+    )
+    skills_tags_text = forms.CharField(
+        label="Skills & tags (comma-separated)",
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Python, Backend, Leadership"}),
+    )
+    reason = forms.CharField(
+        label="Reason for saving to talent pool (mandatory)",
+        widget=forms.Textarea(
+            attrs={"rows": 2, "placeholder": "Strong engineering depth; keep in mind for upcoming Q3 backend roles."}
+        ),
+    )
+    internal_notes = forms.CharField(
+        label="Internal notes (optional)",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+
+    def __init__(self, *args, applications=None, candidate=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = [("", "General talent pool entry")]
+        for app in applications or []:
+            choices.append((str(app.pk), f"{app.job.title} ({app.get_status_display()})"))
+        self.fields["source_application"].choices = choices
+        if candidate is not None and not self.is_bound:
+            self.fields["skills_tags_text"].initial = ", ".join(
+                candidate.technical_skills or []
+            )
+        _apply_bootstrap_classes(self)
+
+    def clean_reason(self):
+        val = (self.cleaned_data.get("reason") or "").strip()
+        if not val:
+            raise ValidationError("Please state a reason for adding this candidate to the talent pool.")
+        return val

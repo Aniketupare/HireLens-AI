@@ -33,6 +33,12 @@ class Notification(models.Model):
         FEEDBACK_PUBLISHED = "feedback_published", "Candidate Feedback Published"
         APPEAL_SUBMITTED = "appeal_submitted", "Candidate Appeal Submitted"
         APPEAL_RESOLVED = "appeal_resolved", "Candidate Appeal Resolved"
+        OFFER_APPROVED = "offer_approved", "Offer Approved"
+        OFFER_ISSUED = "offer_issued", "Offer Issued"
+        OFFER_RESPONDED = "offer_responded", "Offer Responded"
+        ONBOARDING_UPDATED = "onboarding_updated", "Onboarding Updated"
+        JOINING_DOCUMENT_REVIEWED = "joining_document_reviewed", "Joining Document Reviewed"
+        JOINING_CONFIRMED = "joining_confirmed", "Candidate Joining Confirmed"
         GENERAL = "general", "General"
 
     organization = models.ForeignKey(

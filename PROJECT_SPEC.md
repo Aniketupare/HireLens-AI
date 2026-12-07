@@ -131,7 +131,7 @@ Five distinct roles operate across the platform (one platform-level role, three 
 | Browse public jobs & submit Application | No | No | No | No | Yes |
 | Bulk upload / parse Resumes | No | Yes (own org) | Yes (own org) | No | Own resume only |
 | Run AI Resume Search / Candidate Comparison | No | Yes (own org) | Yes (own org) | No | No |
-| Shortlist / manage Talent Pool | No | Yes (own org) | Yes (own org) | No | No |
+| Manage Talent Pool (add / filter / archive) | No | Yes (own org) | Yes (own org) | No | No |
 | View Candidate Full Org History / Reapplications | No | Yes (own org) | Authorized records | Assigned context only | Own applications |
 | Trigger / view GitHub Analysis | No | Yes (own org) | Yes (own org) | Assigned candidates | Own analysis summary |
 | Build Interview Templates & Rounds | No | Yes (own org) | Yes (own org) | View/suggest | No |
@@ -143,7 +143,9 @@ Five distinct roles operate across the platform (one platform-level role, three 
 | Edit & Approve Candidate Feedback | No | Yes (own org) | Draft / review | No | View approved only |
 | Final Hiring Decision (Select / Reject) | No | Yes (own org) | No | No | View own status |
 | Submit / Review Candidate Appeal | No | Review (own org) | View | Read-only context | Submit (own rejected app) |
-| Create Offer, Generate PDF & Verify Joining Docs | No | Yes (own org) | Yes (own org) | No | Accept/Decline & Upload Docs |
+| Draft Offer Letter & Onboarding Setup | No | Yes (own org) | Yes (own org) | No (403) | View own issued offers |
+| Approve & Issue Offer Letter + Generate PDF | No | Yes (own org) | No (403) | No (403) | Accept / Decline / Download PDF |
+| Upload Joining Docs / HR Document Verification / Confirm Hired | No | Yes (own org) | Yes (own org) | No (403) | Upload own docs & update checklist |
 | View In-App Notifications | Yes (platform) | Yes (own org) | Yes (own org) | Yes (own) | Yes (own) |
 
 ### Multi-Tenant Isolation Rules

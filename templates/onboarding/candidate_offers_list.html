@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}My Offers | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">My Offer Letters</h1>
+    <p class="page-subtitle mb-0">Official issued digital offers and onboarding status across your applications.</p>
+  </div>
+  <a href="{% url 'recruitment:candidate_applications' %}" class="btn btn-sm btn-outline-secondary">My Applications</a>
+</div>
+
+<section class="panel" aria-labelledby="my-offers-heading">
+  <div class="panel-header">
+    <h2 id="my-offers-heading" class="panel-title">Received Offers ({{ offers|length }})</h2>
+  </div>
+  <div class="panel-body p-0">
+    {% if offers %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Reference</th>
+              <th>Organization</th>
+              <th>Role</th>
+              <th>Compensation</th>
+              <th>Joining Date</th>
+              <th>Expires</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for offer in offers %}
+              <tr>
+                <td class="fw-medium">{{ offer.reference_number }}</td>
+                <td>{{ offer.organization.name }}</td>
+                <td>{{ offer.job_title }}</td>
+                <td>{{ offer.currency }} {{ offer.compensation_amount }} ({{ offer.get_compensation_period_display }})</td>
+                <td>{{ offer.joining_date|date:"Y-m-d"|default:"TBD" }}</td>
+                <td>{{ offer.expiry_date|date:"Y-m-d"|default:"-" }}</td>
+                <td>
+                  <span class="status-pill {% if offer.status == 'accepted' %}status-ready{% elif offer.status == 'issued' %}status-warn{% elif offer.status == 'declined' or offer.status == 'withdrawn' or offer.status == 'expired' %}status-danger{% else %}status-muted{% endif %}">
+                    {{ offer.get_status_display }}
+                  </span>
+                </td>
+                <td class="text-end text-nowrap">
+                  {% if offer.pdf_file %}
+                    <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}" class="btn btn-sm btn-outline-secondary">PDF</a>
+                  {% endif %}
+                  <a href="{% url 'onboarding:candidate_offer_detail' offer.pk %}" class="btn btn-sm btn-navy">Review Offer</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p-3 mb-0 small text-muted">You do not have any issued offer letters yet.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

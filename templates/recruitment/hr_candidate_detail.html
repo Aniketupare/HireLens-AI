@@ -490,15 +490,80 @@
       </div>
     </section>
 
-    <!-- Reserved Future Integration Points -->
-    <section class="panel" aria-labelledby="section-future">
-      <div class="panel-header">
-        <h2 id="section-future" class="panel-title">Upcoming Assessment Modules</h2>
+    <!-- Talent Pool & Future Hiring Readiness -->
+    <section class="panel mb-3" aria-labelledby="section-talent-pool">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="section-talent-pool" class="panel-title">Talent Pool</h2>
+        <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="small">View Talent Pool</a>
       </div>
-      <div class="panel-body small text-muted">
-        <ul class="mb-0 ps-3">
-          <li>ReportLab Offer Letters, Acceptance Workflow &amp; Onboarding Checklists (Planned in Phase 8)</li>
-        </ul>
+      <div class="panel-body small">
+        {% if active_talent_pool_entry %}
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <span class="status-pill status-ready mb-1">Active in Talent Pool</span>
+              <div><strong>Reason:</strong> {{ active_talent_pool_entry.reason }}</div>
+              {% if active_talent_pool_entry.skills_tags %}
+                <div class="text-muted">Skills: {{ active_talent_pool_entry.skills_tags|join:", " }}</div>
+              {% endif %}
+              {% if active_talent_pool_entry.internal_notes %}
+                <div class="text-muted">Notes: {{ active_talent_pool_entry.internal_notes }}</div>
+              {% endif %}
+            </div>
+            <form method="post" action="{% url 'recruitment:hr_talent_pool_archive' active_talent_pool_entry.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Archive Entry</button>
+            </form>
+          </div>
+        {% else %}
+          <form method="post" action="{% url 'recruitment:hr_talent_pool_add' candidate.pk %}">
+            {% csrf_token %}
+            {% for field in talent_pool_form %}
+              <div class="mb-2">
+                <label for="{{ field.id_for_label }}" class="form-label small fw-medium mb-1">{{ field.label }}</label>
+                {{ field }}
+              </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-sm btn-navy">Save to Talent Pool</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Offers & Employee Onboarding -->
+    <section class="panel" aria-labelledby="section-offers-onboarding">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="section-offers-onboarding" class="panel-title">Offer Letters &amp; Onboarding</h2>
+        <a href="{% url 'onboarding:hr_offers_list' %}" class="small">All Offers</a>
+      </div>
+      <div class="panel-body small">
+        {% if candidate_offers %}
+          {% for offer in candidate_offers %}
+            <div class="pb-2 mb-2 border-bottom">
+              <div class="d-flex justify-content-between align-items-center">
+                <a href="{% url 'onboarding:hr_offer_detail' offer.pk %}" class="fw-semibold">{{ offer.reference_number }} &mdash; {{ offer.job_title }}</a>
+                <span class="status-pill {% if offer.status == 'accepted' or offer.status == 'approved' %}status-ready{% elif offer.status == 'declined' or offer.status == 'withdrawn' or offer.status == 'expired' %}status-danger{% else %}status-warn{% endif %}">{{ offer.get_status_display }}</span>
+              </div>
+              <div class="text-muted">
+                {{ offer.currency }} {{ offer.compensation_amount }}
+                {% if offer.pdf_file %} &bull; <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}">Download PDF</a>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-2">No offer letters drafted yet. Offer drafting unlocks after Senior HR approves a Selected decision.</p>
+        {% endif %}
+
+        {% if candidate_onboardings %}
+          <div class="mt-2 pt-2 border-top">
+            <strong>Onboarding Records:</strong>
+            {% for ob in candidate_onboardings %}
+              <div class="d-flex justify-content-between mt-1">
+                <a href="{% url 'onboarding:hr_onboarding_detail' ob.pk %}">{{ ob.offer_letter.job_title }} ({{ ob.get_status_display }})</a>
+                <span class="text-muted">{{ ob.progress_percent }}% checklist</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
       </div>
     </section>
   </div>

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Talent Pool | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">{{ active_org.name }} &mdash; Talent Pool</h1>
+    <p class="page-subtitle mb-0">
+      Saved candidates for future openings inside {{ active_org.name }}. New applications are never created without candidate consent.
+    </p>
+  </div>
+  <a href="{% url 'recruitment:hr_candidate_list' %}" class="btn btn-sm btn-outline-secondary">All Candidates</a>
+</div>
+
+<search class="panel p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label for="tpQuery" class="form-label small mb-1">Keyword / Name</label>
+      <input id="tpQuery" type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, reason, notes">
+    </div>
+    <div class="col-md-3">
+      <label for="tpSkill" class="form-label small mb-1">Skill / Experience</label>
+      <input id="tpSkill" type="text" name="skill" value="{{ skill_filter }}" class="form-control form-control-sm" placeholder="Python, Django, Cloud">
+    </div>
+    <div class="col-md-2">
+      <label for="tpJob" class="form-label small mb-1">Previous Role</label>
+      <select id="tpJob" name="job_id" class="form-select form-select-sm">
+        <option value="">All roles</option>
+        {% for j in all_org_jobs %}
+          <option value="{{ j.pk }}" {% if job_filter == j.pk|stringformat:"s" %}selected{% endif %}>{{ j.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label for="tpStatus" class="form-label small mb-1">Pool Status</label>
+      <select id="tpStatus" name="status" class="form-select form-select-sm">
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+        <option value="archived" {% if status_filter == 'archived' %}selected{% endif %}>Archived</option>
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</search>
+
+<section class="panel" aria-labelledby="tp-table-heading">
+  <div class="panel-header">
+    <h2 id="tp-table-heading" class="panel-title">Saved Candidates ({{ entries|length }})</h2>
+  </div>
+  <div class="panel-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <caption class="visually-hidden">Organization talent pool entries</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="ps-3">Candidate</th>
+            <th scope="col">Skills &amp; Tags</th>
+            <th scope="col">Previous Application</th>
+            <th scope="col">Reason &amp; Notes</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="pe-3 text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in entries %}
+            <tr>
+              <td class="ps-3">
+                <a href="{% url 'recruitment:hr_candidate_detail' e.candidate_profile.pk %}" class="fw-medium">{{ e.candidate_profile.full_name }}</a>
+                <div class="small text-muted">Added {{ e.created_at|date:"Y-m-d" }} by {{ e.added_by.full_name|default:"HR" }}</div>
+              </td>
+              <td class="small">{{ e.skills_tags|slice:":5"|join:", "|default:"None" }}</td>
+              <td class="small">
+                {% if e.source_application %}
+                  {{ e.source_application.job.title }} ({{ e.source_application.get_status_display }})
+                {% else %}
+                  <span class="text-muted">General pool</span>
+                {% endif %}
+              </td>
+              <td class="small">
+                <div>{{ e.reason }}</div>
+                {% if e.internal_notes %}<div class="text-muted">{{ e.internal_notes }}</div>{% endif %}
+              </td>
+              <td>
+                <span class="status-pill {% if e.status == 'active' %}status-ready{% else %}status-neutral{% endif %}">{{ e.get_status_display }}</span>
+              </td>
+              <td class="pe-3 text-end text-nowrap">
+                <a href="{% url 'recruitment:hr_candidate_detail' e.candidate_profile.pk %}" class="btn btn-sm btn-outline-secondary">History</a>
+                {% if e.status == 'active' %}
+                  <form method="post" action="{% url 'recruitment:hr_talent_pool_archive' e.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">No candidates match your talent pool filters.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

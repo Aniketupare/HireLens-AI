@@ -52,6 +52,46 @@
       </div>
     </section>
 
+    {% if issued_offer %}
+      <section class="panel mb-3" aria-labelledby="cand-app-offer-heading">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <h2 id="cand-app-offer-heading" class="panel-title">Offer Letter ({{ issued_offer.reference_number }})</h2>
+          <span class="status-pill {% if issued_offer.status == 'accepted' %}status-ready{% elif issued_offer.status == 'issued' %}status-warn{% else %}status-danger{% endif %}">
+            {{ issued_offer.get_status_display }}
+          </span>
+        </div>
+        <div class="panel-body small">
+          <div class="mb-2">
+            <strong>{{ issued_offer.job_title }}</strong> &bull; {{ issued_offer.currency }} {{ issued_offer.compensation_amount }}
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'onboarding:candidate_offer_detail' issued_offer.pk %}" class="btn btn-sm btn-navy">Open Offer Letter</a>
+            {% if issued_offer.pdf_file %}
+              <a href="{% url 'onboarding:offer_pdf_download' issued_offer.pk %}" class="btn btn-sm btn-outline-secondary">Download PDF</a>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    {% endif %}
+
+    {% if onboarding_record %}
+      <section class="panel mb-3" aria-labelledby="cand-app-onboarding-heading">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <h2 id="cand-app-onboarding-heading" class="panel-title">Employee Onboarding</h2>
+          <span class="status-pill {% if onboarding_record.status == 'completed' or onboarding_record.status == 'joining_confirmed' %}status-ready{% else %}status-warn{% endif %}">
+            {{ onboarding_record.get_status_display }}
+          </span>
+        </div>
+        <div class="panel-body small">
+          <div class="mb-2">
+            Joining Date: <strong>{{ onboarding_record.joining_date|date:"Y-m-d"|default:"TBD" }}</strong> &bull;
+            Checklist: <strong>{{ onboarding_record.progress_percent }}%</strong>
+          </div>
+          <a href="{% url 'onboarding:candidate_onboarding_detail' onboarding_record.pk %}" class="btn btn-sm btn-navy">Open Onboarding Checklist &amp; Documents</a>
+        </div>
+      </section>
+    {% endif %}
+
     {% if published_feedback %}
       <section class="panel mb-3" aria-labelledby="cand-verified-fb-heading">
         <div class="panel-header d-flex justify-content-between align-items-center">

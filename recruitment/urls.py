@@ -51,6 +51,18 @@ urlpatterns = [
         name="hr_candidate_upload_resume",
     ),
     path("workspace/resumes/bulk-upload/", views.hr_bulk_resume_upload, name="hr_bulk_resume_upload"),
+    # Talent Pool Management
+    path("workspace/talent-pool/", views.hr_talent_pool_list, name="hr_talent_pool_list"),
+    path(
+        "workspace/candidates/<object_id:candidate_id>/talent-pool/add/",
+        views.hr_talent_pool_add,
+        name="hr_talent_pool_add",
+    ),
+    path(
+        "workspace/talent-pool/<object_id:entry_id>/archive/",
+        views.hr_talent_pool_archive,
+        name="hr_talent_pool_archive",
+    ),
     # Protected Resume Preview & Download
     path("resumes/<object_id:resume_id>/preview/", views.resume_preview, name="resume_preview"),
     path("resumes/<object_id:resume_id>/download/", views.resume_download, name="resume_download"),

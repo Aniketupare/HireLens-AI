@@ -90,13 +90,14 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ---
 
-## Phase 8: Offers, Onboarding & Role Dashboards
+## Phase 8: Talent Pool, Digital Offer Letters, Onboarding & Final Dashboards (Completed)
 
-- [ ] Implement `onboarding` app: `Offer` creation, digital PDF offer letter generation (`ReportLab`), and download
-- [ ] Implement candidate offer acceptance/declination and joining date management
-- [ ] Implement `OnboardingChecklist`, joining document uploads, HR document verification, and progress tracking
-- [ ] Implement polished role dashboards (Super Admin, HR, Interviewer, Candidate) with real Chart.js metrics, upcoming interviews, pending approvals, notifications, and search/filters
-- [ ] Audit UI/UX across desktop and mobile breakpoints for accessibility, empty states, and visual consistency
+- [x] Implement organization-scoped `TalentPoolEntry` management (manual add with reason/tags/notes, duplicate active prevention, search/filter by skill/experience/role/status, archive workflow, no auto-add or auto-application side effects)
+- [x] Implement `onboarding` app (`OfferLetter`, `OnboardingRecord`, `JoiningDocument`): eligibility enforced strictly after Senior-HR-approved `Selected` `HiringDecision`, Normal HR draft, Senior HR approval & issuance, version tracking & post-approval edit invalidation
+- [x] Implement official PDF offer letter generation (`ReportLab`) from frozen `immutable_snapshot` data stored in `PROTECTED_UPLOADS_ROOT` with protected preview/download endpoints
+- [x] Implement candidate offer response workflow (accept/decline own issued offers, expiry enforcement blocking expired acceptance, HR notifications, appeal/withdrawal invalidation)
+- [x] Implement employee onboarding workflow (checklist completion tracking, joining date updates, fictional demo joining document uploads `.pdf/.docx/.png/.jpg` <= 5 MB in `PROTECTED_UPLOADS_ROOT`, manual HR `verified` / `correction_requested` review, and explicit HR joining confirmation setting `JobApplication.status = HIRED`)
+- [x] Update Super Admin, HR/Senior HR, Interviewer, and Candidate dashboards with Phase 8 metrics, navigation links, `seed_demo` records, read-only Django Admin offer lock, and comprehensive regression tests
 
 ---
 

@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}My Onboarding | {{ onboarding.offer_letter.job_title }} | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Employee Onboarding: {{ onboarding.offer_letter.job_title }}</h1>
+    <p class="page-subtitle mb-0">
+      {{ onboarding.offer_letter.organization.name }} &bull;
+      Offer <a href="{% url 'onboarding:candidate_offer_detail' onboarding.offer_letter.pk %}">{{ onboarding.offer_letter.reference_number }}</a>
+    </p>
+  </div>
+  <span class="status-pill {% if onboarding.status == 'completed' or onboarding.status == 'joining_confirmed' %}status-ready{% elif onboarding.status == 'documents_pending' %}status-warn{% else %}status-muted{% endif %}">
+    {{ onboarding.get_status_display }}
+  </span>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <section class="panel mb-3" aria-labelledby="candidate-joining-heading">
+      <div class="panel-header">
+        <h2 id="candidate-joining-heading" class="panel-title">Joining Schedule &amp; Progress</h2>
+      </div>
+      <div class="panel-body small">
+        <div class="mb-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Checklist Progress</span>
+            <span class="fw-semibold">{{ onboarding.progress_percent }}%</span>
+          </div>
+          <div class="progress" style="height: 8px;" role="progressbar" aria-valuenow="{{ onboarding.progress_percent }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-primary" style="width: {{ onboarding.progress_percent }}%;"></div>
+          </div>
+        </div>
+        <dl class="row mb-2">
+          <dt class="col-sm-5 text-muted">Scheduled Joining Date</dt>
+          <dd class="col-sm-7">{{ onboarding.joining_date|date:"Y-m-d"|default:"To be confirmed by HR" }}</dd>
+          <dt class="col-sm-5 text-muted">Joining Confirmation</dt>
+          <dd class="col-sm-7">
+            {% if onboarding.joining_confirmed_at %}
+              Confirmed ({{ onboarding.joining_confirmed_at|date:"Y-m-d" }})
+            {% else %}
+              Pending
+            {% endif %}
+          </dd>
+        </dl>
+        {% if onboarding.instructions %}
+          <div class="p-2 bg-light rounded border">
+            <div class="fw-medium mb-1">Instructions from HR</div>
+            <div style="white-space: pre-wrap;">{{ onboarding.instructions }}</div>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="candidate-checklist-heading">
+      <div class="panel-header">
+        <h2 id="candidate-checklist-heading" class="panel-title">My Checklist Items</h2>
+      </div>
+      <div class="panel-body p-0">
+        {% if onboarding.checklist_items %}
+          <ul class="list-group list-group-flush small">
+            {% for item in onboarding.checklist_items %}
+              <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                <span class="{% if item.is_completed %}text-decoration-line-through text-muted{% else %}fw-medium{% endif %}">
+                  {{ item.title }}
+                </span>
+                {% if onboarding.status != 'completed' %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="toggle_checklist">
+                    <input type="hidden" name="item_id" value="{{ item.id }}">
+                    <button type="submit" class="btn btn-sm {% if item.is_completed %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">
+                      {% if item.is_completed %}Done{% else %}Mark Complete{% endif %}
+                    </button>
+                  </form>
+                {% else %}
+                  <span class="status-pill {% if item.is_completed %}status-ready{% else %}status-muted{% endif %}">
+                    {% if item.is_completed %}Done{% else %}Pending{% endif %}
+                  </span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="p-3 mb-0 small text-muted">No checklist items available yet.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="panel" aria-labelledby="candidate-docs-heading">
+      <div class="panel-header">
+        <h2 id="candidate-docs-heading" class="panel-title">Requested Joining Documents</h2>
+      </div>
+      <div class="panel-body small">
+        <div class="alert alert-info py-2 mb-3">
+          <strong>Portfolio Demo Notice:</strong> Upload fictional or sample files only (do not upload real passports, Aadhaar/SSN, or confidential personal documents). Allowed types: <code>.pdf</code>, <code>.docx</code>, <code>.png</code>, <code>.jpg</code> up to 5 MB.
+        </div>
+
+        {% if documents %}
+          <div class="d-flex flex-column gap-3">
+            {% for doc in documents %}
+              <div class="border rounded p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                  <div>
+                    <div class="fw-semibold">{{ doc.title }}</div>
+                    <div class="text-muted">
+                      {{ doc.get_category_display }}
+                      {% if doc.version_number %}&bull; Version {{ doc.version_number }}{% endif %}
+                      {% if doc.original_filename %}&bull; {{ doc.original_filename }}{% endif %}
+                    </div>
+                  </div>
+                  <span class="status-pill {% if doc.review_status == 'verified' %}status-ready{% elif doc.review_status == 'correction_requested' %}status-danger{% elif doc.review_status == 'submitted' %}status-warn{% else %}status-muted{% endif %}">
+                    {{ doc.get_review_status_display }}
+                  </span>
+                </div>
+
+                {% if doc.hr_review_comment %}
+                  <div class="p-2 bg-light rounded border mb-2">
+                    <span class="fw-medium">HR Feedback:</span> {{ doc.hr_review_comment }}
+                  </div>
+                {% endif %}
+
+                {% if doc.file %}
+                  <div class="d-flex flex-wrap gap-2 mb-2">
+                    <a href="{% url 'onboarding:joining_document_preview' doc.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Preview My Upload</a>
+                    <a href="{% url 'onboarding:joining_document_download' doc.pk %}" class="btn btn-sm btn-outline-secondary">Download My Upload</a>
+                  </div>
+                {% endif %}
+
+                {% if onboarding.status != 'completed' and doc.review_status != 'verified' %}
+                  <form method="post" enctype="multipart/form-data" class="border-top pt-2 mt-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="upload_document">
+                    <input type="hidden" name="doc_id" value="{{ doc.pk }}">
+                    <div class="row g-2 align-items-end">
+                      {% for field in upload_form %}
+                        <div class="col-md-8">
+                          <label class="form-label small fw-medium mb-1">{{ field.label }}</label>
+                          {{ field }}
+                        </div>
+                      {% endfor %}
+                      <div class="col-md-4">
+                        <button type="submit" class="btn btn-sm btn-navy w-100">
+                          {% if doc.file %}Upload Replacement{% else %}Upload File{% endif %}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No joining documents are currently requested.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

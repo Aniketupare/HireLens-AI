@@ -123,6 +123,21 @@
                   </a>
                 </li>
                 <li>
+                  <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="sidebar-link {% if 'hr_talent_pool' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-collection me-2" aria-hidden="true"></i>Talent Pool
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'onboarding:hr_offers_list' %}" class="sidebar-link {% if 'hr_offer' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-file-earmark-check me-2" aria-hidden="true"></i>Offer Letters
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'onboarding:hr_onboarding_list' %}" class="sidebar-link {% if 'hr_onboarding' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-person-check me-2" aria-hidden="true"></i>Onboarding
+                  </a>
+                </li>
+                <li>
                   <a href="{% url 'interviews:hr_interview_calendar' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_interview_calendar' %}active{% endif %}">
                     <i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Interview Calendar
                   </a>
@@ -194,6 +209,11 @@
                 <li>
                   <a href="{% url 'recruitment:candidate_applications' %}" class="sidebar-link {% if 'candidate_application' in request.resolver_match.url_name %}active{% endif %}">
                     <i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>My Applications
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'onboarding:candidate_offers_list' %}" class="sidebar-link {% if 'candidate_offer' in request.resolver_match.url_name or 'candidate_onboarding' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-file-earmark-check me-2" aria-hidden="true"></i>My Offers &amp; Onboarding
                   </a>
                 </li>
                 <li>

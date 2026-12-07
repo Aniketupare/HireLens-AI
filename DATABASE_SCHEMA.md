@@ -189,7 +189,7 @@ Append-only immutable audit history for candidate search and compliance.
 - `organization` (`ForeignKey(Organization)`, indexed)
 - `candidate_profile` (`ForeignKey(CandidateProfile)`, indexed)
 - `application` (`ForeignKey(JobApplication)`, null=True)
-- `event_type` (`CharField`, max 64 — Phase 3 events + reserved Phases 4–8 events)
+- `event_type` (`CharField`, max 64 — Phases 3–8 recruitment, interview, decision, feedback, appeal, talent pool, offer, and onboarding events)
 - `event_title` (`CharField`, max 200)
 - `event_description` (`TextField`)
 - `details` (`JSONField`, default=dict)
@@ -198,6 +198,22 @@ Append-only immutable audit history for candidate search and compliance.
 - `is_candidate_visible` (`BooleanField`, default `False`)
 - `created_at` (`DateTimeField`, indexed)
 - **Indexes:** `(organization, candidate_profile, created_at)`, `(organization, event_type, created_at)`, `(application, is_candidate_visible, created_at)`
+
+#### 13. `recruitment_talentpoolentry` (Collection: `recruitment_talentpoolentry`)
+Organization-scoped talent pool entry for future job openings (manual HR/Senior HR action only).
+- `id` (`ObjectIdAutoField`, PK)
+- `organization` (`ForeignKey(Organization)`, indexed)
+- `candidate_profile` (`ForeignKey(CandidateProfile)`)
+- `source_application` (`ForeignKey(JobApplication)`, null=True)
+- `skills_tags` (`ArrayField(CharField)`)
+- `reason` (`TextField`, mandatory)
+- `internal_notes` (`TextField`, blank=True)
+- `status` (`CharField`: `active` | `archived`)
+- `added_by` (`ForeignKey(User)`, null=True)
+- `archived_by` (`ForeignKey(User)`, null=True)
+- `archived_at` (`DateTimeField`, null=True)
+- `created_at`, `updated_at` (`DateTimeField`)
+- **Indexes:** `(organization, status, updated_at)`, `(organization, candidate_profile, status)` (duplicate active entry prevented)
 
 ---
 
@@ -415,41 +431,57 @@ Append-only immutable audit history for candidate search and compliance.
 
 ### App: `onboarding`
 
-#### 16. `onboarding_offer` (Collection: `onboarding_offer`)
+#### 22. `onboarding_offerletter` (Collection: `onboarding_offerletter`)
 - `id` (`ObjectIdAutoField`, PK)
+- `reference_number` (`CharField`, unique, `OFR-YYYYMMDD-...`)
 - `organization` (`ForeignKey(Organization)`, indexed)
-- `application` (`ForeignKey(Application)`)
-- `role_title` (`CharField`, max 150)
-- `compensation_summary` (`CharField`, max 200)
-- `joining_date` (`DateField`)
-- `expires_on` (`DateField`, null=True)
-- `offer_notes` (`TextField`, optional)
-- `pdf_file` (`FileField`, optional — generated via ReportLab)
-- `status` (`CharField`: `draft` | `sent` | `accepted` | `declined` | `withdrawn`)
-- `candidate_response_note` (`TextField`, optional)
-- `responded_at` (`DateTimeField`, null=True)
-- `issued_by` (`ForeignKey(User)`)
+- `candidate_profile` (`ForeignKey(CandidateProfile)`)
+- `application` (`ForeignKey(JobApplication)`)
+- `hiring_decision` (`ForeignKey(HiringDecision)`, null=True — must be Senior-HR-approved `Selected`)
+- `version_number` (`PositiveIntegerField`, default `1`)
+- `job_title`, `department`, `employment_type`, `work_location`, `reporting_manager`, `terms_and_conditions`
+- `compensation_amount` (`FloatField`), `currency` (`USD|INR|EUR|GBP`), `compensation_period` (`annual|monthly|hourly`), `compensation_notes`
+- `joining_date`, `expiry_date` (`DateField`)
+- `status` (`CharField`: `draft` | `approved` | `issued` | `accepted` | `declined` | `expired` | `withdrawn`)
+- `is_active` (`BooleanField`, default `True` — prevents duplicate active offers per application)
+- `prepared_by`, `approved_by`, `issued_by` (`ForeignKey(User)`, null=True), `approved_at`, `issued_at`, `accepted_at`, `declined_at`
+- `decline_reason`, `withdrawal_reason`, `approved_content_hash` (SHA-256), `immutable_snapshot` (`JSONField`), `revision_history` (`JSONField`)
+- `pdf_file` (`FileField` in `PROTECTED_UPLOADS_ROOT`, ReportLab-generated from frozen `immutable_snapshot`)
 - `created_at`, `updated_at` (`DateTimeField`)
+- **Indexes:** `(organization, status, updated_at)`, `(organization, application, is_active)`, `(candidate_profile, status, created_at)`
 
-#### 17. `onboarding_onboardingchecklist` (Collection: `onboarding_onboardingchecklist`)
+#### 23. `onboarding_onboardingrecord` (Collection: `onboarding_onboardingrecord`)
 - `id` (`ObjectIdAutoField`, PK)
 - `organization` (`ForeignKey(Organization)`, indexed)
-- `offer` (`OneToOneField(Offer)`)
-- `application` (`ForeignKey(Application)`)
-- `tasks` (`EmbeddedModelArrayField(OnboardingTaskItem)` — key, title, description, requires_document, document_path, status `pending|submitted|verified|rejected`, verification_note, verified_by_id, updated_at)
-- `progress_percent` (`PositiveSmallIntegerField`, default `0`)
-- `completed_at` (`DateTimeField`, null=True)
-- `updated_at` (`DateTimeField`)
+- `candidate_profile` (`ForeignKey(CandidateProfile)`)
+- `application` (`OneToOneField(JobApplication)`)
+- `offer_letter` (`OneToOneField(OfferLetter)`)
+- `joining_date` (`DateField`), `instructions` (`TextField`)
+- `status` (`CharField`: `initiated` | `in_progress` | `joining_confirmed` | `completed`)
+- `checklist_items` (`JSONField` — ordered items `{id, title, description, actor_type, is_completed, completed_by_name, completed_at}`)
+- `initiated_by`, `joining_confirmed_by`, `completed_by` (`ForeignKey(User)`, null=True), `joining_confirmed_at`, `completed_at`, `created_at`, `updated_at`
+- **Indexes:** `(organization, status, joining_date)`, `(candidate_profile, created_at)`
+
+#### 24. `onboarding_joiningdocument` (Collection: `onboarding_joiningdocument`)
+- `id` (`ObjectIdAutoField`, PK)
+- `organization` (`ForeignKey(Organization)`, indexed)
+- `onboarding` (`ForeignKey(OnboardingRecord)`, `related_name="documents"`)
+- `candidate_profile` (`ForeignKey(CandidateProfile)`)
+- `title` (`CharField`, max 150), `category` (`educational` | `identity_demo` | `experience_letter` | `signed_acknowledgement` | `other`)
+- `file` (`FileField` in `PROTECTED_UPLOADS_ROOT`), `original_filename`, `file_size_bytes`, `file_hash` (SHA-256)
+- `uploaded_by`, `uploaded_at`, `review_status` (`pending` | `submitted` | `verified` | `correction_requested`), `hr_review_comment`, `reviewed_by`, `reviewed_at`
+- `version_number` (`PositiveIntegerField`), `version_history` (`JSONField`), `created_at`, `updated_at`
+- **Indexes:** `(organization, onboarding, review_status)`, `(candidate_profile, created_at)`
 
 ---
 
 ### App: `core`
 
-#### 18. `core_notification` (Collection: `core_notification`)
+#### 25. `core_notification` (Collection: `core_notification`)
 - `id` (`ObjectIdAutoField`, PK)
 - `organization` (`ForeignKey(Organization)`, null=True)
 - `recipient` (`ForeignKey(User)`, indexed)
-- `category` (`CharField`: `interview_scheduled` | `interviewer_assigned` | `interview_rescheduled` | `interview_cancelled` | `evaluation_pending` | `evaluation_submitted` | `clarification_requested` | `clarification_answered` | `feedback_ready_for_review` | `feedback_returned` | `decision_proposed` | `decision_approved` | `feedback_published` | `appeal_submitted` | `appeal_resolved` | `general`)
+- `category` (`CharField`: `interview_scheduled` | `interviewer_assigned` | `interview_rescheduled` | `interview_cancelled` | `evaluation_pending` | `evaluation_submitted` | `clarification_requested` | `clarification_answered` | `feedback_ready_for_review` | `feedback_returned` | `decision_proposed` | `decision_approved` | `feedback_published` | `appeal_submitted` | `appeal_resolved` | `offer_approved` | `offer_issued` | `offer_responded` | `onboarding_updated` | `joining_document_reviewed` | `joining_confirmed` | `general`)
 - `title` (`CharField`, max 180)
 - `message` (`TextField`)
 - `action_url` (`CharField`, max 300, optional)

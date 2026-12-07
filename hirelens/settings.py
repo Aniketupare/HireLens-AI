@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "github_analyzer.apps.GithubAnalyzerConfig",
     "interviews.apps.InterviewsConfig",
     "ai_assistant.apps.AiAssistantConfig",
+    "onboarding.apps.OnboardingConfig",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

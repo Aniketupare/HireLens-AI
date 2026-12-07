@@ -539,7 +539,21 @@ class CandidateTimelineEvent(models.Model):
         CANDIDATE_APPEAL_SUBMITTED = "candidate_appeal_submitted", "Candidate Appeal Submitted"
         APPEAL_REVIEWED = "appeal_reviewed", "Appeal Reviewed"
         DECISION_REVISED = "decision_revised", "Decision Revised"
+        TALENT_POOL_ADDED = "talent_pool_added", "Added to Talent Pool"
+        TALENT_POOL_ARCHIVED = "talent_pool_archived", "Archived from Talent Pool"
+        OFFER_DRAFTED = "offer_drafted", "Offer Drafted"
+        OFFER_APPROVED = "offer_approved", "Offer Approved"
         OFFER_ISSUED = "offer_issued", "Offer Issued"
+        OFFER_ACCEPTED = "offer_accepted", "Offer Accepted"
+        OFFER_DECLINED = "offer_declined", "Offer Declined"
+        OFFER_WITHDRAWN_OR_EXPIRED = "offer_withdrawn_or_expired", "Offer Withdrawn or Expired"
+        ONBOARDING_INITIATED = "onboarding_initiated", "Onboarding Initiated"
+        JOINING_DOCUMENT_SUBMITTED = "joining_document_submitted", "Joining Document Submitted"
+        JOINING_DOCUMENT_REVIEWED = "joining_document_reviewed", "Joining Document Reviewed"
+        CHECKLIST_ITEM_COMPLETED = "checklist_item_completed", "Checklist Item Completed"
+        JOINING_DATE_UPDATED = "joining_date_updated", "Joining Date Updated"
+        CANDIDATE_JOINING_CONFIRMED = "candidate_joining_confirmed", "Candidate Joining Confirmed"
+        ONBOARDING_COMPLETED = "onboarding_completed", "Onboarding Completed"
         ONBOARDING_UPDATED = "onboarding_updated", "Onboarding Updated"
 
     class ExtractionSource(models.TextChoices):
@@ -607,3 +621,84 @@ class CandidateTimelineEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_title} ({self.created_at})"
+
+
+class TalentPoolEntry(models.Model):
+    """Organization-scoped talent pool record saving candidates for future openings."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        ARCHIVED = "archived", "Archived"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="talent_pool_entries",
+    )
+    candidate_profile = models.ForeignKey(
+        CandidateProfile,
+        on_delete=models.CASCADE,
+        related_name="talent_pool_entries",
+    )
+    source_application = models.ForeignKey(
+        JobApplication,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="talent_pool_entries",
+    )
+    skills_tags = ArrayField(models.CharField(max_length=80), default=list, blank=True)
+    internal_notes = models.TextField(blank=True)
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="added_talent_pool_entries",
+    )
+    archived_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="archived_talent_pool_entries",
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["organization", "status", "updated_at"]),
+            models.Index(fields=["organization", "candidate_profile", "status"]),
+        ]
+
+    def clean(self):
+        super().clean()
+        if not (self.reason or "").strip():
+            raise ValidationError({"reason": "Please state the reason for saving this candidate."})
+        if self.status == self.Status.ACTIVE and self.organization_id and self.candidate_profile_id:
+            dup = (
+                TalentPoolEntry.objects.filter(
+                    organization=self.organization,
+                    candidate_profile=self.candidate_profile,
+                    status=self.Status.ACTIVE,
+                )
+                .exclude(pk=self.pk)
+                .exists()
+            )
+            if dup:
+                raise ValidationError(
+                    "This candidate is already active in your organization's talent pool."
+                )
+
+    def save(self, *args, **kwargs):
+        self.reason = (self.reason or "").strip()
+        self.internal_notes = (self.internal_notes or "").strip()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.candidate_profile.full_name} ({self.get_status_display()})"

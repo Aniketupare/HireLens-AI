@@ -23,11 +23,13 @@ from interviews.models import (
     InterviewAssignment,
     InterviewEvaluation,
 )
+from onboarding.models import OfferLetter, OnboardingRecord
 from recruitment.models import (
     CandidateTimelineEvent,
     Job,
     JobApplication,
     ResumeDocument,
+    TalentPoolEntry,
 )
 from recruitment.services import get_or_create_personal_profile
 
@@ -221,6 +223,31 @@ def hr_dashboard(request):
         else []
     )
 
+    talent_pool_count = TalentPoolEntry.objects.filter(
+        organization=org, status=TalentPoolEntry.Status.ACTIVE
+    ).count()
+    offers_awaiting_response = list(
+        scope_to_organization(
+            OfferLetter.objects.select_related("candidate_profile", "application__job"),
+            org,
+        )
+        .filter(status=OfferLetter.Status.ISSUED)
+        .order_by("expiry_date")[:6]
+    )
+    upcoming_joinings = list(
+        scope_to_organization(
+            OnboardingRecord.objects.select_related("candidate_profile", "application__job"),
+            org,
+        )
+        .exclude(status=OnboardingRecord.Status.COMPLETED)
+        .order_by("joining_date")[:6]
+    )
+    applications_by_stage = [
+        {"label": label, "count": org_applications.filter(status=val).count()}
+        for val, label in JobApplication.Status.choices
+        if org_applications.filter(status=val).exists()
+    ]
+
     return render(
         request,
         "dashboards/hr_dashboard.html",
@@ -245,6 +272,10 @@ def hr_dashboard(request):
             "pending_feedback_publication": pending_feedback_publication,
             "open_appeals": open_appeals,
             "recent_hiring_decisions": recent_hiring_decisions,
+            "talent_pool_count": talent_pool_count,
+            "offers_awaiting_response": offers_awaiting_response,
+            "upcoming_joinings": upcoming_joinings,
+            "applications_by_stage": applications_by_stage,
         },
     )
 
@@ -378,6 +409,25 @@ def candidate_dashboard(request):
         .filter(candidate_profile__user=request.user)
         .order_by("-submitted_at")[:6]
     )
+    my_offers = list(
+        OfferLetter.objects.select_related("organization", "application__job")
+        .filter(
+            candidate_profile__user=request.user,
+            status__in=[
+                OfferLetter.Status.ISSUED,
+                OfferLetter.Status.ACCEPTED,
+                OfferLetter.Status.DECLINED,
+                OfferLetter.Status.EXPIRED,
+                OfferLetter.Status.WITHDRAWN,
+            ],
+        )
+        .order_by("-created_at")[:6]
+    )
+    my_onboardings = list(
+        OnboardingRecord.objects.select_related("organization", "application__job", "offer_letter")
+        .filter(candidate_profile__user=request.user)
+        .order_by("-updated_at")[:6]
+    )
 
     return render(
         request,
@@ -393,6 +443,8 @@ def candidate_dashboard(request):
             "recent_activity": recent_activity,
             "published_feedbacks": published_feedbacks,
             "my_appeals": my_appeals,
+            "my_offers": my_offers,
+            "my_onboardings": my_onboardings,
         },
     )
 

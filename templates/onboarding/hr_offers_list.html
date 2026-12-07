@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Offers &amp; Decisions | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Digital Offer Letters</h1>
+    <p class="page-subtitle mb-0">Prepare offer drafts for Senior-HR-selected candidates and track issued PDF offers in {{ active_org.name }}.</p>
+  </div>
+  <a href="{% url 'onboarding:hr_onboarding_list' %}" class="btn btn-sm btn-outline-secondary">Onboarding Tracker</a>
+</div>
+
+{% if eligible_applications %}
+  <section class="panel mb-3" aria-labelledby="eligible-offers-heading">
+    <div class="panel-header">
+      <h2 id="eligible-offers-heading" class="panel-title">Selected Candidates Eligible for Offer ({{ eligible_applications|length }})</h2>
+    </div>
+    <div class="panel-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="visually-hidden">Selected applications ready for offer creation</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">Candidate</th>
+              <th scope="col">Job</th>
+              <th scope="col" class="pe-3 text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for app in eligible_applications %}
+              <tr>
+                <td class="ps-3 small fw-medium">{{ app.candidate_profile.full_name }}</td>
+                <td class="small">{{ app.job.title }}</td>
+                <td class="pe-3 text-end">
+                  <a href="{% url 'onboarding:hr_offer_create' app.pk %}" class="btn btn-sm btn-navy">Prepare / Open Offer</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endif %}
+
+<section class="panel" aria-labelledby="offers-table-heading">
+  <div class="panel-header">
+    <h2 id="offers-table-heading" class="panel-title">All Organization Offers ({{ offers|length }})</h2>
+  </div>
+  <div class="panel-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <caption class="visually-hidden">Organization offer letters</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="ps-3">Reference</th>
+            <th scope="col">Candidate &amp; Role</th>
+            <th scope="col">Compensation</th>
+            <th scope="col">Dates</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="pe-3 text-end">Manage</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in offers %}
+            <tr>
+              <td class="ps-3 small fw-medium"><code>{{ o.reference_number }}</code> (v{{ o.version_number }})</td>
+              <td class="small">
+                <div class="fw-medium">{{ o.candidate_profile.full_name }}</div>
+                <div class="text-muted">{{ o.job_title }}</div>
+              </td>
+              <td class="small">{{ o.currency }} {{ o.compensation_amount|floatformat:2 }} ({{ o.get_compensation_period_display }})</td>
+              <td class="small text-muted">Join: {{ o.joining_date|date:"Y-m-d" }} &bull; Exp: {{ o.expiry_date|date:"Y-m-d" }}</td>
+              <td>
+                <span class="status-pill {% if o.status == 'accepted' or o.status == 'approved' %}status-ready{% elif o.status == 'declined' or o.status == 'withdrawn' or o.status == 'expired' %}status-danger{% else %}status-warn{% endif %}">
+                  {{ o.get_status_display }}
+                </span>
+              </td>
+              <td class="pe-3 text-end">
+                <a href="{% url 'onboarding:hr_offer_detail' o.pk %}" class="btn btn-sm btn-outline-secondary">Open</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">No offer letters drafted yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

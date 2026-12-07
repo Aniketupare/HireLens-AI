@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}{{ offer.reference_number }} | Offer Letter | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Offer {{ offer.reference_number }} (v{{ offer.version_number }})</h1>
+    <p class="page-subtitle mb-0">
+      <a href="{% url 'recruitment:hr_candidate_detail' offer.candidate_profile.pk %}">{{ offer.candidate_profile.full_name }}</a>
+      &bull; {{ offer.job_title }} ({{ offer.department }})
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'onboarding:offer_pdf_preview' offer.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Preview PDF</a>
+    <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}" class="btn btn-sm btn-outline-secondary">Download PDF</a>
+    <a href="{% url 'onboarding:hr_offers_list' %}" class="btn btn-sm btn-outline-secondary">All Offers</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <section class="panel mb-3" aria-labelledby="offer-status-heading">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="offer-status-heading" class="panel-title">Approval &amp; Issuance Workflow</h2>
+        <span class="status-pill {% if offer.status == 'accepted' or offer.status == 'approved' %}status-ready{% elif offer.status == 'declined' or offer.status == 'withdrawn' or offer.status == 'expired' %}status-danger{% else %}status-warn{% endif %}">
+          {{ offer.get_status_display }}
+        </span>
+      </div>
+      <div class="panel-body small">
+        <dl class="row mb-3">
+          <dt class="col-sm-4 text-muted">Prepared By</dt>
+          <dd class="col-sm-8">{{ offer.prepared_by.full_name|default:"HR" }}</dd>
+          <dt class="col-sm-4 text-muted">Approved By</dt>
+          <dd class="col-sm-8">{{ offer.approved_by.full_name|default:"Pending Senior HR approval" }}</dd>
+          <dt class="col-sm-4 text-muted">Issued</dt>
+          <dd class="col-sm-8">{{ offer.issued_at|date:"Y-m-d H:i"|default:"Not issued yet" }}</dd>
+          {% if offer.accepted_at %}
+            <dt class="col-sm-4 text-muted">Accepted On</dt>
+            <dd class="col-sm-8">{{ offer.accepted_at|date:"Y-m-d H:i" }} UTC</dd>
+          {% endif %}
+          {% if offer.declined_at %}
+            <dt class="col-sm-4 text-muted">Declined On</dt>
+            <dd class="col-sm-8">{{ offer.declined_at|date:"Y-m-d H:i" }} UTC &mdash; {{ offer.decline_reason|default:"No reason stated" }}</dd>
+          {% endif %}
+          {% if offer.withdrawal_reason %}
+            <dt class="col-sm-4 text-muted">Withdrawal Note</dt>
+            <dd class="col-sm-8">{{ offer.withdrawal_reason }}</dd>
+          {% endif %}
+        </dl>
+
+        {% if membership.is_senior_hr %}
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            {% if offer.status == 'draft' %}
+              <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="approve_offer">
+                <button type="submit" class="btn btn-sm btn-navy">Approve Offer (Senior HR)</button>
+              </form>
+            {% endif %}
+            {% if offer.status == 'approved' %}
+              <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="issue_offer">
+                <button type="submit" class="btn btn-sm btn-navy">Generate PDF &amp; Issue Offer</button>
+              </form>
+            {% endif %}
+          </div>
+
+          {% if offer.status == 'draft' or offer.status == 'approved' or offer.status == 'issued' %}
+            <form method="post" class="d-flex gap-2 mt-2 pt-2 border-top">
+              {% csrf_token %}
+              <input type="hidden" name="form_type" value="withdraw_offer">
+              <label for="withdrawReason" class="visually-hidden">Withdrawal reason</label>
+              <input id="withdrawReason" type="text" name="withdrawal_reason" class="form-control form-control-sm" placeholder="Withdrawal reason (optional)">
+              <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Withdraw Offer</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <p class="text-muted mb-0">Senior HR must approve and issue this offer to generate the official PDF for the candidate.</p>
+        {% endif %}
+
+        {% if offer.status == 'accepted' %}
+          <div class="pt-2 mt-2 border-top">
+            {% if onboarding_record %}
+              <a href="{% url 'onboarding:hr_onboarding_detail' onboarding_record.pk %}" class="btn btn-sm btn-navy">Manage Onboarding Checklist</a>
+            {% else %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="initiate_onboarding">
+                <button type="submit" class="btn btn-sm btn-navy">Initiate Employee Onboarding</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if version_history|length > 1 %}
+      <section class="panel" aria-labelledby="offer-versions-heading">
+        <div class="panel-header">
+          <h2 id="offer-versions-heading" class="panel-title">Offer Version History ({{ version_history|length }})</h2>
+        </div>
+        <div class="panel-body small">
+          <ul class="list-unstyled mb-0">
+            {% for ov in version_history %}
+              <li class="mb-1">
+                <a href="{% url 'onboarding:hr_offer_detail' ov.pk %}">{{ ov.reference_number }} (v{{ ov.version_number }})</a>
+                &mdash; {{ ov.get_status_display }}
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-6">
+    <section class="panel" aria-labelledby="offer-edit-heading">
+      <div class="panel-header">
+        <h2 id="offer-edit-heading" class="panel-title">Offer Details</h2>
+      </div>
+      <div class="panel-body small">
+        {% if can_edit %}
+          <p class="text-muted mb-2">Editing an Approved offer invalidates prior approval and requires Senior HR reapproval.</p>
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="edit_offer">
+            <div class="row g-2">
+              {% for field in form %}
+                <div class="{% if field.name == 'terms_and_conditions' %}col-12{% else %}col-md-6{% endif %}">
+                  <label for="{{ field.id_for_label }}" class="form-label fw-medium mb-1">{{ field.label }}</label>
+                  {{ field }}
+                </div>
+              {% endfor %}
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-secondary mt-3">Save Offer Changes</button>
+          </form>
+        {% else %}
+          <p class="text-muted mb-2">Issued/finalized offers are immutable to preserve historical accuracy.</p>
+          <dl class="row mb-0">
+            <dt class="col-sm-4 text-muted">Compensation</dt>
+            <dd class="col-sm-8">{{ offer.currency }} {{ offer.compensation_amount|floatformat:2 }} ({{ offer.get_compensation_period_display }})</dd>
+            <dt class="col-sm-4 text-muted">Work Location</dt>
+            <dd class="col-sm-8">{{ offer.work_location }}</dd>
+            <dt class="col-sm-4 text-muted">Joining Date</dt>
+            <dd class="col-sm-8">{{ offer.joining_date|date:"Y-m-d" }}</dd>
+            <dt class="col-sm-4 text-muted">Terms</dt>
+            <dd class="col-sm-8" style="white-space: pre-line;">{{ offer.terms_and_conditions }}</dd>
+          </dl>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

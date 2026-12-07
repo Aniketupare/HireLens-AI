@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}Onboarding | {{ onboarding.candidate_profile.full_name }} | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Employee Onboarding: {{ onboarding.candidate_profile.full_name }}</h1>
+    <p class="page-subtitle mb-0">
+      {{ onboarding.offer_letter.job_title }} &bull;
+      Offer <a href="{% url 'onboarding:hr_offer_detail' onboarding.offer_letter.pk %}">{{ onboarding.offer_letter.reference_number }}</a>
+      &bull; <a href="{% url 'recruitment:hr_candidate_detail' onboarding.candidate_profile.pk %}">Candidate Profile &amp; History</a>
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <span class="status-pill {% if onboarding.status == 'completed' or onboarding.status == 'joining_confirmed' %}status-ready{% elif onboarding.status == 'documents_pending' %}status-warn{% else %}status-muted{% endif %}">
+      {{ onboarding.get_status_display }}
+    </span>
+    <a href="{% url 'onboarding:hr_onboarding_list' %}" class="btn btn-sm btn-outline-secondary">All Onboarding</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <section class="panel mb-3" aria-labelledby="joining-summary-heading">
+      <div class="panel-header">
+        <h2 id="joining-summary-heading" class="panel-title">Joining Readiness &amp; Schedule</h2>
+      </div>
+      <div class="panel-body small">
+        <div class="mb-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Checklist Completion</span>
+            <span class="fw-semibold">{{ onboarding.progress_percent }}%</span>
+          </div>
+          <div class="progress" style="height: 8px;" role="progressbar" aria-valuenow="{{ onboarding.progress_percent }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-primary" style="width: {{ onboarding.progress_percent }}%;"></div>
+          </div>
+        </div>
+
+        <dl class="row mb-3">
+          <dt class="col-sm-5 text-muted">Application Status</dt>
+          <dd class="col-sm-7">{{ onboarding.application.get_status_display }}</dd>
+          <dt class="col-sm-5 text-muted">Joining Date</dt>
+          <dd class="col-sm-7">{{ onboarding.joining_date|date:"Y-m-d"|default:"TBD" }}</dd>
+          <dt class="col-sm-5 text-muted">Joining Confirmed</dt>
+          <dd class="col-sm-7">
+            {% if onboarding.joining_confirmed_at %}
+              {{ onboarding.joining_confirmed_at|date:"Y-m-d H:i" }} UTC
+              {% if onboarding.joining_confirmed_by %}({{ onboarding.joining_confirmed_by.full_name }}){% endif %}
+            {% else %}
+              Pending HR confirmation
+            {% endif %}
+          </dd>
+          {% if onboarding.completed_at %}
+            <dt class="col-sm-5 text-muted">Completed On</dt>
+            <dd class="col-sm-7">{{ onboarding.completed_at|date:"Y-m-d H:i" }} UTC</dd>
+          {% endif %}
+        </dl>
+
+        {% if onboarding.instructions %}
+          <div class="p-2 bg-light rounded border mb-3">
+            <div class="fw-medium mb-1">HR Onboarding Instructions</div>
+            <div style="white-space: pre-wrap;">{{ onboarding.instructions }}</div>
+          </div>
+        {% endif %}
+
+        {% if onboarding.status != 'completed' %}
+          <form method="post" class="border-top pt-3 mb-3">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="update_joining_date">
+            {% for field in date_form %}
+              <div class="mb-2">
+                <label for="{{ field.id_for_label }}" class="form-label small fw-medium mb-1">{{ field.label }}</label>
+                {{ field }}
+                {% for err in field.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Update Schedule &amp; Instructions</button>
+          </form>
+
+          <div class="d-flex flex-wrap gap-2 border-top pt-3">
+            {% if not onboarding.joining_confirmed_at %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="confirm_joining">
+                <button type="submit" class="btn btn-sm btn-navy">Confirm Candidate Joined (Mark HIRED)</button>
+              </form>
+            {% endif %}
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="form_type" value="complete_onboarding">
+              <button type="submit" class="btn btn-sm btn-outline-success">Complete Onboarding</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="checklist-heading">
+      <div class="panel-header">
+        <h2 id="checklist-heading" class="panel-title">Onboarding Checklist</h2>
+      </div>
+      <div class="panel-body p-0">
+        {% if onboarding.checklist_items %}
+          <ul class="list-group list-group-flush small">
+            {% for item in onboarding.checklist_items %}
+              <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                <div>
+                  <div class="fw-medium {% if item.is_completed %}text-decoration-line-through text-muted{% endif %}">
+                    {{ item.title }}
+                  </div>
+                  {% if item.completed_at %}
+                    <div class="text-muted" style="font-size: 0.75rem;">Completed {{ item.completed_at|slice:":10" }}{% if item.completed_by_name %} by {{ item.completed_by_name }}{% endif %}</div>
+                  {% endif %}
+                </div>
+                {% if onboarding.status != 'completed' %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="toggle_checklist">
+                    <input type="hidden" name="item_id" value="{{ item.id }}">
+                    <button type="submit" class="btn btn-xs btn-sm {% if item.is_completed %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">
+                      {% if item.is_completed %}Mark Pending{% else %}Mark Done{% endif %}
+                    </button>
+                  </form>
+                {% else %}
+                  <span class="status-pill {% if item.is_completed %}status-ready{% else %}status-muted{% endif %}">
+                    {% if item.is_completed %}Done{% else %}Pending{% endif %}
+                  </span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="p-3 mb-0 small text-muted">No checklist items configured.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="panel mb-3" aria-labelledby="docs-heading">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="docs-heading" class="panel-title">Protected Joining Documents</h2>
+        <span class="text-muted small">Fictional demo files only (.pdf, .docx, .png, .jpg &le; 5 MB)</span>
+      </div>
+      <div class="panel-body small">
+        {% if documents %}
+          <div class="d-flex flex-column gap-3">
+            {% for doc in documents %}
+              <div class="border rounded p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                  <div>
+                    <div class="fw-semibold">{{ doc.title }}</div>
+                    <div class="text-muted">
+                      {{ doc.get_category_display }}
+                      {% if doc.version_number %}&bull; v{{ doc.version_number }}{% endif %}
+                      {% if doc.original_filename %}&bull; {{ doc.original_filename }}{% endif %}
+                    </div>
+                  </div>
+                  <span class="status-pill {% if doc.review_status == 'verified' %}status-ready{% elif doc.review_status == 'correction_requested' %}status-danger{% elif doc.review_status == 'submitted' %}status-warn{% else %}status-muted{% endif %}">
+                    {{ doc.get_review_status_display }}
+                  </span>
+                </div>
+
+                {% if doc.hr_review_comment %}
+                  <div class="p-2 bg-light rounded border mb-2">
+                    <span class="fw-medium">HR Review Note:</span> {{ doc.hr_review_comment }}
+                    {% if doc.reviewed_by %}<span class="text-muted">&mdash; {{ doc.reviewed_by.full_name }}</span>{% endif %}
+                  </div>
+                {% endif %}
+
+                {% if doc.file %}
+                  <div class="d-flex flex-wrap gap-2 mb-2">
+                    <a href="{% url 'onboarding:joining_document_preview' doc.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Preview File</a>
+                    <a href="{% url 'onboarding:joining_document_download' doc.pk %}" class="btn btn-sm btn-outline-secondary">Download File</a>
+                  </div>
+
+                  {% if onboarding.status != 'completed' %}
+                    <form method="post" class="border-top pt-2 mt-2">
+                      {% csrf_token %}
+                      <input type="hidden" name="form_type" value="review_document">
+                      <input type="hidden" name="doc_id" value="{{ doc.pk }}">
+                      <div class="row g-2 align-items-end">
+                        {% for field in review_form %}
+                          <div class="col-md-5">
+                            <label class="form-label small fw-medium mb-1">{{ field.label }}</label>
+                            {{ field }}
+                          </div>
+                        {% endfor %}
+                        <div class="col-md-2">
+                          <button type="submit" class="btn btn-sm btn-navy w-100">Save Review</button>
+                        </div>
+                      </div>
+                    </form>
+                  {% endif %}
+                {% else %}
+                  <p class="text-muted mb-0">Awaiting candidate upload.</p>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No joining documents requested yet.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if onboarding.status != 'completed' %}
+      <section class="panel" aria-labelledby="request-doc-heading">
+        <div class="panel-header">
+          <h2 id="request-doc-heading" class="panel-title">Request Additional Joining Document</h2>
+        </div>
+        <div class="panel-body small">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="request_document">
+            <div class="row g-2 align-items-end">
+              {% for field in doc_req_form %}
+                <div class="col-md-6">
+                  <label for="{{ field.id_for_label }}" class="form-label small fw-medium mb-1">{{ field.label }}</label>
+                  {{ field }}
+                  {% for err in field.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                </div>
+              {% endfor %}
+              <div class="col-12 mt-2">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Add Document Request</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

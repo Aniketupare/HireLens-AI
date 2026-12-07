@@ -1,77 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}HR Dashboard | HireLens AI<div class="row g-3 mt-1">
-  <div class="col-lg-6">
-    <section class="panel mb-3" aria-labelledby="hr-ops-queues-heading">
-      <div class="panel-header d-flex justify-content-between align-items-center">
-        <h2 id="hr-ops-queues-heading" class="panel-title">Evaluations, Clarifications &amp; Feedback Queues</h2>
-        <a href="{% url 'interviews:hr_pending_decisions' %}" class="small">Open Hub</a>
-      </div>
-      <div class="panel-body small">
-        <ul class="list-unstyled mb-2">
-          <li class="mb-1">Pending interviewer evaluations (recent interviews): <strong>{{ pending_evaluations_hr|length }}</strong></li>
-          <li class="mb-1">Candidates awaiting decisions: <strong>{{ candidates_awaiting_decision|length }}</strong></li>
-          <li class="mb-1">Open clarification requests: <strong>{{ open_clarifications|length }}</strong></li>
-          <li class="mb-1">Feedback drafts awaiting review: <strong>{{ feedback_awaiting_review|length }}</strong></li>
-          <li class="mb-1">Recently completed interviews: <strong>{{ completed_interviews_recent|length }}</strong></li>
-        </ul>
-        {% if candidates_awaiting_decision %}
-          <div class="pt-2 border-top">
-            <strong>Awaiting Decision:</strong>
-            {% for app in candidates_awaiting_decision %}
-              <div class="d-flex justify-content-between mt-1">
-                <span>{{ app.candidate_profile.full_name }} ({{ app.job.title }})</span>
-                <a href="{% url 'interviews:hr_application_decision' app.pk %}">Review</a>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      </div>
-    </section>
-  </div>
-
-  {% if membership.is_senior_hr %}
-    <div class="col-lg-6">
-      <section class="panel mb-3" aria-labelledby="senior-hr-queues-heading">
-        <div class="panel-header d-flex justify-content-between align-items-center">
-          <h2 id="senior-hr-queues-heading" class="panel-title">Senior HR Approvals &amp; Appeals</h2>
-          <a href="{% url 'interviews:hr_pending_decisions' %}" class="small">Manage All</a>
-        </div>
-        <div class="panel-body small">
-          <ul class="list-unstyled mb-2">
-            <li class="mb-1">Pending final hiring approvals: <strong>{{ pending_final_approvals|length }}</strong></li>
-            <li class="mb-1">Pending feedback publication: <strong>{{ pending_feedback_publication|length }}</strong></li>
-            <li class="mb-1">Open candidate appeals: <strong>{{ open_appeals|length }}</strong></li>
-            <li class="mb-1">Recent approved decisions: <strong>{{ recent_hiring_decisions|length }}</strong></li>
-          </ul>
-          {% if pending_final_approvals %}
-            <div class="pt-2 border-top mb-2">
-              <strong>Pending Approval:</strong>
-              {% for dec in pending_final_approvals %}
-                <div class="d-flex justify-content-between mt-1">
-                  <span>{{ dec.candidate_profile.full_name }} ({{ dec.get_decision_display }})</span>
-                  <a href="{% url 'interviews:hr_application_decision' dec.application.pk %}">Approve</a>
-                </div>
-              {% endfor %}
-            </div>
-          {% endif %}
-          {% if open_appeals %}
-            <div class="pt-2 border-top">
-              <strong>Open Appeals:</strong>
-              {% for ap in open_appeals %}
-                <div class="d-flex justify-content-between mt-1">
-                  <span>{{ ap.candidate_profile.full_name }} ({{ ap.application.job.title }})</span>
-                  <a href="{% url 'interviews:hr_application_decision' ap.application.pk %}">Review Appeal</a>
-                </div>
-              {% endfor %}
-            </div>
-          {% endif %}
-        </div>
-      </section>
-    </div>
-  {% endif %}
-</div>
-{% endblock %}
+{% block title %}HR Dashboard | HireLens AI{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
@@ -84,6 +13,9 @@
   <div class="d-flex flex-wrap gap-2">
     <a href="{% url 'recruitment:hr_job_create' %}" class="btn btn-sm btn-navy">Post Job</a>
     <a href="{% url 'interviews:hr_pending_decisions' %}" class="btn btn-sm btn-outline-secondary">Decisions &amp; Approvals</a>
+    <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="btn btn-sm btn-outline-secondary">Talent Pool</a>
+    <a href="{% url 'onboarding:hr_offers_list' %}" class="btn btn-sm btn-outline-secondary">Offers</a>
+    <a href="{% url 'onboarding:hr_onboarding_list' %}" class="btn btn-sm btn-outline-secondary">Onboarding</a>
     <a href="{% url 'interviews:hr_schedule_interview' %}" class="btn btn-sm btn-outline-secondary">Schedule Interview</a>
     <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="btn btn-sm btn-outline-secondary">Bulk Upload Resumes</a>
     {% if membership.is_senior_hr %}
@@ -117,6 +49,24 @@
     <div class="panel p-3">
       <div class="metric-label">Upcoming Interviews</div>
       <div class="metric-value">{{ upcoming_interviews|length }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="panel p-3">
+      <div class="metric-label">Talent Pool Candidates</div>
+      <div class="metric-value">{{ talent_pool_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="panel p-3">
+      <div class="metric-label">Offers Awaiting Response</div>
+      <div class="metric-value">{{ offers_awaiting_response }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="panel p-3">
+      <div class="metric-label">Upcoming Joinings</div>
+      <div class="metric-value">{{ upcoming_joinings|length }}</div>
     </div>
   </div>
 </div>
@@ -324,5 +274,54 @@
       </section>
     </div>
   {% endif %}
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <section class="panel" aria-labelledby="hr-stage-summary-heading">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="hr-stage-summary-heading" class="panel-title">Applications by Stage</h2>
+        <a href="{% url 'recruitment:hr_applicant_list' %}" class="small">Open ATS</a>
+      </div>
+      <div class="panel-body small">
+        {% if applications_by_stage %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for stage in applications_by_stage %}
+              <span class="badge text-bg-light border fw-normal">
+                {{ stage.label }}: <strong>{{ stage.count }}</strong>
+              </span>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No active pipeline stages yet.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-6">
+    <section class="panel" aria-labelledby="hr-joinings-heading">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="hr-joinings-heading" class="panel-title">Onboarding &amp; Upcoming Joinings</h2>
+        <a href="{% url 'onboarding:hr_onboarding_list' %}" class="small">Manage All</a>
+      </div>
+      <div class="panel-body small">
+        {% if upcoming_joinings %}
+          <ul class="list-unstyled mb-0">
+            {% for ob in upcoming_joinings %}
+              <li class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+                <div>
+                  <a href="{% url 'onboarding:hr_onboarding_detail' ob.pk %}" class="fw-medium">{{ ob.candidate_profile.full_name }}</a>
+                  <span class="text-muted">&bull; {{ ob.offer_letter.job_title }}</span>
+                </div>
+                <span class="text-muted">{{ ob.joining_date|date:"Y-m-d"|default:"TBD" }} ({{ ob.progress_percent }}%)</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted mb-0">No active joinings scheduled yet. Approved offers become onboarding records after candidate acceptance.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
 </div>
 {% endblock %}

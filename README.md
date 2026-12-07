@@ -11,7 +11,7 @@
 - **Human-Led Interview Management (Phase 5):** Custom interview templates, multi-round panels, FullCalendar & `.ics` scheduling, one-click private Daily.co rooms, structured interviewer notes, and mandatory recommendation reasoning.
 - **Grounded Gemini AI Assistance (Phase 6):** Candidate overviews, skill gap analysis, natural-language resume search, adaptive follow-up question suggestions, and HR-verified feedback drafts via the official `google-genai` SDK.
 - **Hiring Decisions, Verified Feedback & Appeals (Phase 7):** Panel recommendations with draft/revision support, confidential HR-interviewer clarification threads, Senior-HR-only final approvals (including pre-interview rejections) with ATS bypass prevention, human-verified feedback publication gate, candidate appeals, and searchable candidate timelines preserving reapplications.
-- **Offers & Onboarding (Planned in Phase 8):** ReportLab PDF offer letters and onboarding document verification.
+- **Talent Pool, Digital Offers & Onboarding (Phase 8):** Organization-scoped talent pool management, Senior-HR-approved digital offer letters with frozen snapshots and protected ReportLab PDFs, candidate accept/decline/expiry handling, joining checklists, protected demo joining document review, HR joining confirmation (`HIRED`), and integrated role dashboards.
 
 ## Documentation Index
 
