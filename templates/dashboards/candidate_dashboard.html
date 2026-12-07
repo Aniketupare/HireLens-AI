@@ -188,4 +188,60 @@
     </section>
   </div>
 </div>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <section class="panel" aria-labelledby="cand-fb-heading">
+      <div class="panel-header">
+        <h2 id="cand-fb-heading" class="panel-title">Published Feedback ({{ published_feedbacks|length }})</h2>
+      </div>
+      <div class="panel-body small">
+        {% if published_feedbacks %}
+          <ul class="list-unstyled mb-0">
+            {% for fb in published_feedbacks %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between">
+                  <strong>{{ fb.organization.name }} &mdash; {{ fb.application.job.title }}</strong>
+                  <span class="status-pill status-ready">{{ fb.outcome_label }}</span>
+                </div>
+                <div class="text-muted">Published {{ fb.published_at|date:"Y-m-d" }}</div>
+                <a href="{% url 'recruitment:candidate_application_detail' fb.application.pk %}" class="small">View verified feedback</a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted mb-0">Published human-verified feedback will appear here once finalized by Senior HR.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="panel" aria-labelledby="cand-appeals-heading">
+      <div class="panel-header">
+        <h2 id="cand-appeals-heading" class="panel-title">Appeals &amp; Review Requests ({{ my_appeals|length }})</h2>
+      </div>
+      <div class="panel-body small">
+        {% if my_appeals %}
+          <ul class="list-unstyled mb-0">
+            {% for ap in my_appeals %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between">
+                  <strong>{{ ap.application.job.title }} ({{ ap.organization.name }})</strong>
+                  <span class="status-pill {% if ap.status == 'resolved' %}status-ready{% else %}status-warn{% endif %}">{{ ap.get_status_display }}</span>
+                </div>
+                {% if ap.resolution_outcome %}
+                  <div>Outcome: {{ ap.get_resolution_outcome_display }}</div>
+                {% endif %}
+                <a href="{% url 'recruitment:candidate_application_detail' ap.application.pk %}" class="small">View application &amp; response</a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted mb-0">You can request a human review on any rejected application from its details page.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
 {% endblock %}

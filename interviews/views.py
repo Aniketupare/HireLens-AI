@@ -23,6 +23,7 @@ from core.permissions import (
 from github_analyzer.models import GitHubAnalysis
 from recruitment.models import JobApplication, ResumeDocument
 
+from .decision_forms import CandidateFeedbackForm, ClarificationReplyForm
 from .forms import (
     InterviewEvaluationForm,
     InterviewTemplateForm,
@@ -32,6 +33,8 @@ from .forms import (
     TemplateQuestionForm,
 )
 from .models import (
+    CandidateFeedback,
+    ClarificationThread,
     Interview,
     InterviewAssignment,
     InterviewEvaluation,
@@ -640,12 +643,19 @@ def interviewer_workspace(request, interview_id):
             "communication_score": str(existing_eval.communication_score or ""),
             "strengths": existing_eval.strengths,
             "areas_for_improvement": existing_eval.areas_for_improvement,
+            "assessment_evidence": existing_eval.assessment_evidence,
             "recommendation": existing_eval.recommendation,
             "recommendation_reason": existing_eval.recommendation_reason,
             "additional_comments": existing_eval.additional_comments,
         }
+    eval_is_draft_post = (
+        request.method == "POST"
+        and request.POST.get("form_type") == "evaluation"
+        and request.POST.get("eval_action") == "save_draft"
+    )
     eval_form = InterviewEvaluationForm(
         request.POST if request.POST.get("form_type") == "evaluation" else None,
+        is_draft=eval_is_draft_post,
         initial=None if request.POST.get("form_type") == "evaluation" else eval_initial,
     )
 
@@ -697,16 +707,21 @@ def interviewer_workspace(request, interview_id):
                 problem_solving_score=eval_form.cleaned_data.get("problem_solving_score"),
                 communication_score=eval_form.cleaned_data.get("communication_score"),
                 custom_criteria_scores=custom_scores,
-                strengths=eval_form.cleaned_data["strengths"],
+                strengths=eval_form.cleaned_data.get("strengths", ""),
                 areas_for_improvement=eval_form.cleaned_data.get("areas_for_improvement", ""),
-                recommendation=eval_form.cleaned_data["recommendation"],
-                recommendation_reason=eval_form.cleaned_data["recommendation_reason"],
+                assessment_evidence=eval_form.cleaned_data.get("assessment_evidence", ""),
+                recommendation=eval_form.cleaned_data.get("recommendation", ""),
+                recommendation_reason=eval_form.cleaned_data.get("recommendation_reason", ""),
                 additional_comments=eval_form.cleaned_data.get("additional_comments", ""),
+                is_draft=eval_is_draft_post,
             )
-            messages.success(
-                request,
-                "Evaluation revised." if is_revision else "Evaluation and recommendation submitted.",
-            )
+            if eval_is_draft_post:
+                messages.info(request, "Evaluation saved as draft (not yet submitted to HR).")
+            else:
+                messages.success(
+                    request,
+                    "Evaluation revised." if is_revision else "Evaluation and recommendation submitted.",
+                )
             return redirect("interviews:interviewer_workspace", interview_id=interview.pk)
 
     latest_overview = (
@@ -746,6 +761,29 @@ def interviewer_workspace(request, interview_id):
         .first()
     )
 
+    clarification_threads = list(
+        ClarificationThread.objects.select_related("requested_by", "target_interviewer")
+        .filter(organization=org, interview=interview)
+        .order_by("-created_at")
+    )
+    verified_feedback = CandidateFeedback.objects.filter(
+        organization=org, application=interview.application
+    ).first()
+    vf_initial = {}
+    if verified_feedback:
+        vf_initial = {
+            "interview_round_label": verified_feedback.interview_round_label,
+            "strengths": verified_feedback.strengths,
+            "areas_for_improvement": verified_feedback.areas_for_improvement,
+            "assessment_gaps": verified_feedback.assessment_gaps,
+            "outcome_explanation": verified_feedback.outcome_explanation,
+            "actionable_suggestions": verified_feedback.actionable_suggestions,
+        }
+    else:
+        vf_initial = {
+            "interview_round_label": f"Round {interview.round_number}: {interview.round_name}",
+        }
+
     return render(
         request,
         "interviews/interviewer_workspace.html",
@@ -765,6 +803,10 @@ def interviewer_workspace(request, interview_id):
             "latest_summary": latest_summary,
             "latest_feedback": latest_feedback,
             "ai_configured": is_ai_configured(),
+            "clarification_threads": clarification_threads,
+            "clar_reply_form": ClarificationReplyForm(),
+            "verified_feedback": verified_feedback,
+            "verified_feedback_form": CandidateFeedbackForm(initial=vf_initial),
         },
     )
 

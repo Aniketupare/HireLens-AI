@@ -344,11 +344,12 @@ class JobApplication(models.Model):
         HIRED = "hired", "Hired"
         WITHDRAWN = "withdrawn", "Withdrawn"
 
-    # Transitions permitted in Phase 3 (interview/decision/offer stages unlock in Phases 5, 7, 8)
+    # HR pre-decision pipeline transitions (final selection and rejection require Senior HR decision approval)
     PHASE3_HR_TRANSITIONS = {
-        Status.APPLIED: {Status.UNDER_REVIEW, Status.SHORTLISTED, Status.REJECTED},
-        Status.UNDER_REVIEW: {Status.APPLIED, Status.SHORTLISTED, Status.REJECTED},
-        Status.SHORTLISTED: {Status.UNDER_REVIEW, Status.REJECTED},
+        Status.APPLIED: {Status.UNDER_REVIEW, Status.SHORTLISTED, Status.DECISION_PENDING},
+        Status.UNDER_REVIEW: {Status.APPLIED, Status.SHORTLISTED, Status.DECISION_PENDING},
+        Status.SHORTLISTED: {Status.UNDER_REVIEW, Status.DECISION_PENDING},
+        Status.INTERVIEW_COMPLETED: {Status.SHORTLISTED, Status.DECISION_PENDING},
     }
 
     PHASE3_CANDIDATE_WITHDRAWABLE = {
@@ -518,13 +519,26 @@ class CandidateTimelineEvent(models.Model):
         INTERVIEW_COMPLETED = "interview_completed", "Interview Completed"
         INTERVIEW_ROUND_COMPLETED = "interview_round_completed", "Interview Round Completed"
         EVALUATION_SUBMITTED = "evaluation_submitted", "Evaluation Submitted"
+        EVALUATION_REVISED = "evaluation_revised", "Evaluation Revised"
         RECOMMENDATION_SUBMITTED = "recommendation_submitted", "Interviewer Recommendation Submitted"
         CLARIFICATION_REQUESTED = "clarification_requested", "Clarification Requested"
+        CLARIFICATION_ANSWERED = "clarification_answered", "Clarification Answered"
+        CLARIFICATION_RESOLVED = "clarification_resolved", "Clarification Resolved"
         AI_OVERVIEW_GENERATED = "ai_overview_generated", "AI Overview Generated"
         AI_SUMMARY_GENERATED = "ai_summary_generated", "AI Interview Summary Generated"
         AI_FEEDBACK_DRAFTED = "ai_feedback_drafted", "AI Feedback Drafted"
+        FEEDBACK_GENERATED = "feedback_generated", "Feedback Draft Generated"
+        FEEDBACK_EDITED = "feedback_edited", "Feedback Edited"
+        FEEDBACK_REVIEWED = "feedback_reviewed", "Feedback Reviewed"
+        FEEDBACK_RETURNED = "feedback_returned", "Feedback Returned for Correction"
         FEEDBACK_APPROVED = "feedback_approved", "Feedback Approved"
+        FEEDBACK_PUBLISHED = "feedback_published", "Candidate Feedback Published"
+        FINAL_DECISION_PROPOSED = "final_decision_proposed", "Final Decision Proposed"
+        FINAL_DECISION_APPROVED = "final_decision_approved", "Final Decision Approved"
         FINAL_DECISION_MADE = "final_decision_made", "Final Decision Made"
+        CANDIDATE_APPEAL_SUBMITTED = "candidate_appeal_submitted", "Candidate Appeal Submitted"
+        APPEAL_REVIEWED = "appeal_reviewed", "Appeal Reviewed"
+        DECISION_REVISED = "decision_revised", "Decision Revised"
         OFFER_ISSUED = "offer_issued", "Offer Issued"
         ONBOARDING_UPDATED = "onboarding_updated", "Onboarding Updated"
 

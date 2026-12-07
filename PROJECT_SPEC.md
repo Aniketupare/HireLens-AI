@@ -90,8 +90,12 @@ HireLens AI/
    - `Interview` & `InterviewAssignment` scheduling (panel assignment, candidate/interviewer conflict checking, date/time, timezone, rescheduling, cancellation, immutable question/criteria snapshots).
    - One-click private Daily.co room provisioning (`DAILY_API_KEY`, `DAILY_DOMAIN`, `VIDEO_PROVIDER=daily`) with participant-specific ephemeral tokens and direct time-windowed "Join Interview" links, plus optional explicitly labeled manual `https://` fallback.
    - FullCalendar month/week interactive views + JSON feeds and RFC 5545 `.ics` calendar invites (`icalendar`).
-   - `InterviewNote` (private interviewer scratchpad and Q&A capture) and `InterviewEvaluation` (rubric scores, selection/rejection recommendation with **mandatory written reason**, and immutable revision history).
-   - `HiringDecisionThread` (Planned in Phase 7: HR-interviewer comments, clarification requests, final HR decision, AI-drafted & HR-edited/approved candidate feedback, candidate appeal submission & HR appeal review).
+   - `InterviewNote` (private interviewer scratchpad and Q&A capture) and `InterviewEvaluation` (draft save + formal submission, rubric scores, `assessment_evidence`, Select/Reject/Hold recommendation with **mandatory written reason**, and immutable revision history).
+   - Phase 7 Human-Led Governance Models:
+     - `ClarificationThread` (confidential HR-interviewer questions, assigned interviewer replies, open/answered/resolved tracking)
+     - `CandidateFeedback` (`AI Draft / Manual -> Interviewer Review -> HR Review -> Senior HR Approval -> Published Feedback`; exact version content hash & approval invalidation on subsequent edits)
+     - `HiringDecision` (Normal HR proposals vs. Senior HR-only final approval, mandatory written reason, pre-interview rejection support, panel recommendation snapshot preserved on override, appeal revisions)
+     - `CandidateAppeal` (candidate review requests on rejected applications, Senior HR uphold/revise resolution, full timeline audit trail)
 6. **`ai_assistant`**:
    - Encapsulated `GeminiClientService` using the official `google-genai` SDK (`from google import genai`) and stable v1 Interactions API (`client.interactions.create(..., store=False, response_format=...)`) with Pydantic JSON schema validation, configurable `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), timeouts, limited retries, and deterministic fallbacks when `GEMINI_API_KEY` is missing or unavailable.
    - Prompt-injection boundary isolation (`wrap_untrusted`), PII/secret redaction, and strictly server-side RBAC + organization scoping.

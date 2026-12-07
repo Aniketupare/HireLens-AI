@@ -118,6 +118,11 @@
                   </a>
                 </li>
                 <li>
+                  <a href="{% url 'interviews:hr_pending_decisions' %}" class="sidebar-link {% if 'decision' in request.resolver_match.url_name or 'feedback_preview' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-clipboard2-check me-2" aria-hidden="true"></i>Decisions &amp; Approvals
+                  </a>
+                </li>
+                <li>
                   <a href="{% url 'interviews:hr_interview_calendar' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_interview_calendar' %}active{% endif %}">
                     <i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Interview Calendar
                   </a>

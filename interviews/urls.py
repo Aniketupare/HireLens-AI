@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import decision_views, views
 
 app_name = "interviews"
 
@@ -75,5 +75,36 @@ urlpatterns = [
         "interviews/<object_id:interview_id>/calendar.ics",
         views.download_interview_ics,
         name="download_interview_ics",
+    ),
+    # Phase 7: Decisions, Clarifications, Verified Feedback & Appeals
+    path(
+        "workspace/decisions/",
+        decision_views.hr_pending_decisions,
+        name="hr_pending_decisions",
+    ),
+    path(
+        "workspace/applications/<object_id:application_id>/decision/",
+        decision_views.hr_application_decision,
+        name="hr_application_decision",
+    ),
+    path(
+        "workspace/applications/<object_id:application_id>/feedback-preview/",
+        decision_views.hr_feedback_preview,
+        name="hr_feedback_preview",
+    ),
+    path(
+        "interviews/clarifications/<object_id:thread_id>/reply/",
+        decision_views.interviewer_clarification_reply,
+        name="interviewer_clarification_reply",
+    ),
+    path(
+        "interviews/<object_id:interview_id>/feedback-review/",
+        decision_views.interviewer_feedback_review,
+        name="interviewer_feedback_review",
+    ),
+    path(
+        "candidate/applications/<object_id:application_id>/appeal/",
+        decision_views.candidate_submit_appeal,
+        name="candidate_submit_appeal",
     ),
 ]

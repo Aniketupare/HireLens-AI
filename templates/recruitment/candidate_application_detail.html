@@ -51,6 +51,70 @@
         {% endif %}
       </div>
     </section>
+
+    {% if published_feedback %}
+      <section class="panel mb-3" aria-labelledby="cand-verified-fb-heading">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <h2 id="cand-verified-fb-heading" class="panel-title">Verified Feedback</h2>
+          <span class="status-pill status-ready">{{ published_feedback.outcome_label|default:application.get_status_display }}</span>
+        </div>
+        <div class="panel-body small">
+          <div class="text-muted mb-2">
+            {{ application.organization.name }} &bull; {{ application.job.title }}
+            {% if published_feedback.interview_round_label %} &bull; {{ published_feedback.interview_round_label }}{% endif %}
+            &bull; Published {{ published_feedback.published_at|date:"Y-m-d" }}
+          </div>
+          <p class="mb-2"><strong>Outcome Explanation:</strong> {{ published_feedback.outcome_explanation }}</p>
+          {% if published_feedback.strengths %}
+            <p class="mb-2"><strong>Demonstrated Strengths:</strong> {{ published_feedback.strengths }}</p>
+          {% endif %}
+          {% if published_feedback.areas_for_improvement %}
+            <p class="mb-2"><strong>Areas for Improvement:</strong> {{ published_feedback.areas_for_improvement }}</p>
+          {% endif %}
+          {% if published_feedback.assessment_gaps %}
+            <p class="mb-2"><strong>Specific Assessment Gaps:</strong> {{ published_feedback.assessment_gaps }}</p>
+          {% endif %}
+          {% if published_feedback.actionable_suggestions %}
+            <p class="mb-0"><strong>Actionable Suggestions:</strong> {{ published_feedback.actionable_suggestions }}</p>
+          {% endif %}
+        </div>
+      </section>
+    {% endif %}
+
+    {% if can_appeal or appeals %}
+      <section class="panel" aria-labelledby="cand-appeal-heading">
+        <div class="panel-header">
+          <h2 id="cand-appeal-heading" class="panel-title">Human Review Request (Appeal)</h2>
+        </div>
+        <div class="panel-body small">
+          {% if can_appeal %}
+            <form method="post" action="{% url 'interviews:candidate_submit_appeal' application.pk %}" class="mb-3">
+              {% csrf_token %}
+              <div class="mb-2">
+                <label for="{{ appeal_form.appeal_reason.id_for_label }}" class="form-label fw-medium mb-1">{{ appeal_form.appeal_reason.label }}</label>
+                {{ appeal_form.appeal_reason }}
+              </div>
+              <button type="submit" class="btn btn-sm btn-navy">Submit Review Request</button>
+            </form>
+          {% endif %}
+
+          {% for ap in appeals %}
+            <div class="pb-2 mb-2 border-bottom">
+              <div class="d-flex justify-content-between">
+                <strong>Submitted {{ ap.submitted_at|date:"Y-m-d" }}</strong>
+                <span class="status-pill {% if ap.status == 'resolved' %}status-ready{% else %}status-warn{% endif %}">{{ ap.get_status_display }}</span>
+              </div>
+              <div class="text-muted mt-1">{{ ap.appeal_reason }}</div>
+              {% if ap.status == 'resolved' %}
+                <div class="mt-1"><strong>Resolution:</strong> {{ ap.get_resolution_outcome_display }}{% if ap.revised_decision %} &rarr; {{ ap.get_revised_decision_display }}{% endif %}</div>
+                <div><strong>HR Response:</strong> {{ ap.hr_response }}</div>
+                <div class="text-muted">Reviewed {{ ap.reviewed_at|date:"Y-m-d" }}</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
   </div>
 
   <div class="col-lg-7">

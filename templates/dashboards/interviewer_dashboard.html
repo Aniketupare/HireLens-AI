@@ -147,4 +147,61 @@
     {% endif %}
   </div>
 </section>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <section class="panel" aria-labelledby="int-clar-heading">
+      <div class="panel-header">
+        <h2 id="int-clar-heading" class="panel-title">HR Clarification Requests ({{ clarification_requests|length }})</h2>
+      </div>
+      <div class="panel-body small">
+        {% if clarification_requests %}
+          <ul class="list-unstyled mb-0">
+            {% for th in clarification_requests %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between">
+                  <strong>{{ th.application.candidate_profile.full_name }}</strong>
+                  <span class="status-pill status-warn">{{ th.get_status_display }}</span>
+                </div>
+                <div class="text-muted">{{ th.question|truncatechars:100 }}</div>
+                {% if th.interview %}
+                  <a href="{% url 'interviews:interviewer_workspace' th.interview.pk %}" class="small">Reply in workspace</a>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted mb-0">No clarification requests assigned to you.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="panel" aria-labelledby="int-fb-heading">
+      <div class="panel-header">
+        <h2 id="int-fb-heading" class="panel-title">Feedback Drafts Requiring Review ({{ feedback_drafts_to_review|length }})</h2>
+      </div>
+      <div class="panel-body small">
+        {% if feedback_drafts_to_review %}
+          <ul class="list-unstyled mb-0">
+            {% for fb in feedback_drafts_to_review %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between">
+                  <strong>{{ fb.application.candidate_profile.full_name }} ({{ fb.application.job.title }})</strong>
+                  <span class="status-pill status-neutral">{{ fb.get_workflow_status_display }}</span>
+                </div>
+                {% if fb.interview %}
+                  <a href="{% url 'interviews:interviewer_workspace' fb.interview.pk %}" class="small">Review feedback draft</a>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted mb-0">No feedback drafts awaiting interviewer review.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
 {% endblock %}

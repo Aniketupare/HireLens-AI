@@ -626,11 +626,13 @@ def submit_evaluation(
     custom_criteria_scores: dict | None,
     strengths: str,
     areas_for_improvement: str,
+    assessment_evidence: str = "",
     recommendation: str,
     recommendation_reason: str,
     additional_comments: str,
+    is_draft: bool = False,
 ) -> tuple[InterviewEvaluation, bool]:
-    """Create or revise an individual interviewer's evaluation (preserving prior revisions)."""
+    """Save an evaluation draft or create/revise a submitted interviewer evaluation."""
     existing = InterviewEvaluation.objects.filter(
         interview=interview, interviewer=interviewer
     ).first()
@@ -646,41 +648,59 @@ def submit_evaluation(
             custom_criteria_scores=custom_criteria_scores or {},
             strengths=strengths,
             areas_for_improvement=areas_for_improvement,
+            assessment_evidence=assessment_evidence,
             recommendation=recommendation,
             recommendation_reason=recommendation_reason,
             additional_comments=additional_comments,
+            is_draft=is_draft,
+            submitted_at=None if is_draft else timezone.now(),
         )
         is_revision = False
     else:
         history = list(existing.revision_history or [])
-        history.append(
-            {
-                "revised_at": timezone.now().isoformat(),
-                "previous_recommendation": existing.recommendation,
-                "previous_reason": existing.recommendation_reason,
-                "previous_strengths": existing.strengths,
-                "previous_areas_for_improvement": existing.areas_for_improvement,
-            }
-        )
+        was_submitted = not existing.is_draft and existing.submitted_at is not None
+        if was_submitted and not is_draft:
+            history.append(
+                {
+                    "revised_at": timezone.now().isoformat(),
+                    "previous_recommendation": existing.recommendation,
+                    "previous_reason": existing.recommendation_reason,
+                    "previous_strengths": existing.strengths,
+                    "previous_areas_for_improvement": existing.areas_for_improvement,
+                    "previous_assessment_evidence": existing.assessment_evidence,
+                }
+            )
         existing.technical_understanding_score = technical_understanding_score
         existing.problem_solving_score = problem_solving_score
         existing.communication_score = communication_score
         existing.custom_criteria_scores = custom_criteria_scores or {}
         existing.strengths = strengths
         existing.areas_for_improvement = areas_for_improvement
+        existing.assessment_evidence = assessment_evidence
         existing.recommendation = recommendation
         existing.recommendation_reason = recommendation_reason
         existing.additional_comments = additional_comments
+        existing.is_draft = is_draft
+        if not is_draft and existing.submitted_at is None:
+            existing.submitted_at = timezone.now()
         existing.revision_history = history
         existing.save()
         evaluation = existing
-        is_revision = True
+        is_revision = was_submitted and not is_draft
 
+    if is_draft:
+        return evaluation, False
+
+    event_type = (
+        CandidateTimelineEvent.EventType.EVALUATION_REVISED
+        if is_revision
+        else CandidateTimelineEvent.EventType.EVALUATION_SUBMITTED
+    )
     record_timeline_event(
         organization=interview.organization,
         candidate_profile=interview.candidate_profile,
         application=interview.application,
-        event_type=CandidateTimelineEvent.EventType.EVALUATION_SUBMITTED,
+        event_type=event_type,
         event_title=(
             f"Evaluation {'revised' if is_revision else 'submitted'} by {interviewer.full_name} "
             f"(Round {interview.round_number})"
@@ -707,6 +727,7 @@ def submit_evaluation(
         event_description=evaluation.recommendation_reason,
         details={
             "interview_id": str(interview.pk),
+            "evaluation_id": str(evaluation.pk),
             "recommendation": evaluation.recommendation,
             "round_number": interview.round_number,
         },
@@ -733,7 +754,7 @@ def submit_evaluation(
                 f"{interviewer.full_name} submitted an evaluation ({evaluation.get_recommendation_display()}) "
                 f"for '{interview.title}'."
             ),
-            action_url=reverse("interviews:hr_interview_detail", args=[interview.pk]),
+            action_url=reverse("interviews:hr_application_decision", args=[interview.application_id]),
         )
 
     return evaluation, is_revision

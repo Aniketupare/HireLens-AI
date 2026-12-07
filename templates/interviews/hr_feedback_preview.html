@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Feedback Preview | {{ application.candidate_profile.full_name }} | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Candidate Feedback Preview</h1>
+    <p class="page-subtitle mb-0">
+      Exact candidate-visible fields for {{ application.candidate_profile.full_name }} ({{ application.job.title }}). Internal notes, scores, criteria, and discussions are excluded.
+    </p>
+  </div>
+  <a href="{% url 'interviews:hr_application_decision' application.pk %}" class="btn btn-sm btn-outline-secondary">Back to Decision &amp; Review</a>
+</div>
+
+<section class="panel" aria-labelledby="preview-fb-heading">
+  <div class="panel-header d-flex justify-content-between align-items-center">
+    <h2 id="preview-fb-heading" class="panel-title">{{ application.organization.name }} &mdash; Verified Feedback (v{{ feedback.version_number }})</h2>
+    <span class="status-pill {% if feedback.is_published %}status-ready{% elif feedback.is_exact_approved_version %}status-ready{% else %}status-warn{% endif %}">
+      {{ feedback.get_workflow_status_display }}
+    </span>
+  </div>
+  <div class="panel-body small">
+    <dl class="row mb-3">
+      <dt class="col-sm-3 text-muted">Company &amp; Role</dt>
+      <dd class="col-sm-9">{{ application.organization.name }} &mdash; {{ application.job.title }}</dd>
+      <dt class="col-sm-3 text-muted">Final Outcome</dt>
+      <dd class="col-sm-9 fw-semibold">{{ feedback.outcome_label|default:application.get_status_display }}</dd>
+      {% if feedback.interview_round_label %}
+        <dt class="col-sm-3 text-muted">Interview Round</dt>
+        <dd class="col-sm-9">{{ feedback.interview_round_label }}</dd>
+      {% endif %}
+      <dt class="col-sm-3 text-muted">Publication Date</dt>
+      <dd class="col-sm-9">{{ feedback.published_at|date:"Y-m-d"|default:"Pending publication" }}</dd>
+    </dl>
+
+    <div class="mb-3">
+      <strong>Outcome Explanation</strong>
+      <p class="mb-0 mt-1" style="white-space: pre-line;">{{ feedback.outcome_explanation }}</p>
+    </div>
+    {% if feedback.strengths %}
+      <div class="mb-3">
+        <strong>Demonstrated Strengths</strong>
+        <p class="mb-0 mt-1" style="white-space: pre-line;">{{ feedback.strengths }}</p>
+      </div>
+    {% endif %}
+    {% if feedback.areas_for_improvement %}
+      <div class="mb-3">
+        <strong>Areas for Improvement</strong>
+        <p class="mb-0 mt-1" style="white-space: pre-line;">{{ feedback.areas_for_improvement }}</p>
+      </div>
+    {% endif %}
+    {% if feedback.assessment_gaps %}
+      <div class="mb-3">
+        <strong>Specific Assessment Gaps</strong>
+        <p class="mb-0 mt-1" style="white-space: pre-line;">{{ feedback.assessment_gaps }}</p>
+      </div>
+    {% endif %}
+    {% if feedback.actionable_suggestions %}
+      <div class="mb-3">
+        <strong>Actionable Suggestions</strong>
+        <p class="mb-0 mt-1" style="white-space: pre-line;">{{ feedback.actionable_suggestions }}</p>
+      </div>
+    {% endif %}
+
+    {% if membership.is_senior_hr and not feedback.is_published and feedback.is_exact_approved_version and application.hiring_decision.status == 'approved' %}
+      <form method="post" action="{% url 'interviews:hr_application_decision' application.pk %}" class="pt-3 border-top">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="feedback_publish">
+        <button type="submit" class="btn btn-sm btn-navy">Publish Feedback to Candidate</button>
+      </form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

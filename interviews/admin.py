@@ -1,6 +1,10 @@
 from django.contrib import admin
 
 from .models import (
+    CandidateAppeal,
+    CandidateFeedback,
+    ClarificationThread,
+    HiringDecision,
     Interview,
     InterviewAssignment,
     InterviewEvaluation,
@@ -8,6 +12,19 @@ from .models import (
     InterviewRound,
     InterviewTemplate,
 )
+
+
+class _ReadOnlyGovernanceAdmin(admin.ModelAdmin):
+    """Prevent unauthorized approval or publication via Django Admin."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(InterviewTemplate)
@@ -39,5 +56,29 @@ class InterviewNoteAdmin(admin.ModelAdmin):
 
 @admin.register(InterviewEvaluation)
 class InterviewEvaluationAdmin(admin.ModelAdmin):
-    list_display = ["interview", "interviewer", "recommendation", "submitted_at"]
-    list_filter = ["recommendation"]
+    list_display = ["interview", "interviewer", "recommendation", "is_draft", "submitted_at"]
+    list_filter = ["recommendation", "is_draft"]
+
+
+@admin.register(ClarificationThread)
+class ClarificationThreadAdmin(_ReadOnlyGovernanceAdmin):
+    list_display = ["application", "target_interviewer", "status", "updated_at"]
+    list_filter = ["status"]
+
+
+@admin.register(CandidateFeedback)
+class CandidateFeedbackAdmin(_ReadOnlyGovernanceAdmin):
+    list_display = ["application", "workflow_status", "version_number", "is_published", "updated_at"]
+    list_filter = ["workflow_status", "is_published"]
+
+
+@admin.register(HiringDecision)
+class HiringDecisionAdmin(_ReadOnlyGovernanceAdmin):
+    list_display = ["application", "decision", "status", "approved_by", "approved_at"]
+    list_filter = ["decision", "status"]
+
+
+@admin.register(CandidateAppeal)
+class CandidateAppealAdmin(_ReadOnlyGovernanceAdmin):
+    list_display = ["application", "status", "resolution_outcome", "submitted_at"]
+    list_filter = ["status", "resolution_outcome"]

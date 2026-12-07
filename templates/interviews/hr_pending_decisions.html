@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}Decisions &amp; Approvals | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Hiring Decisions, Feedback &amp; Appeals</h1>
+    <p class="page-subtitle mb-0">
+      Human-led recommendations, clarification threads, verified feedback, Senior HR approvals, and candidate appeals for {{ active_org.name }}.
+    </p>
+  </div>
+  <a href="{% url 'recruitment:hr_applicant_list' %}" class="btn btn-sm btn-outline-secondary">All Applicants (ATS)</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <section class="panel mb-3" aria-labelledby="pd-apps-heading">
+      <div class="panel-header">
+        <h2 id="pd-apps-heading" class="panel-title">Applications Awaiting Decision ({{ candidates_for_decision|length }})</h2>
+      </div>
+      <div class="panel-body p-0">
+        {% if candidates_for_decision %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Applications open for hiring decision review</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Candidate</th>
+                  <th scope="col">Job</th>
+                  <th scope="col">Stage</th>
+                  <th scope="col" class="pe-3 text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for app in candidates_for_decision %}
+                  <tr>
+                    <td class="ps-3 fw-medium small">{{ app.candidate_profile.full_name }}</td>
+                    <td class="small">{{ app.job.title }}</td>
+                    <td>
+                      <span class="status-pill status-neutral">{{ app.get_status_display }}</span>
+                      {% if app.hiring_decision %}
+                        <span class="status-pill status-warn ms-1">{{ app.hiring_decision.get_status_display }}</span>
+                      {% endif %}
+                    </td>
+                    <td class="pe-3 text-end">
+                      <a href="{% url 'interviews:hr_application_decision' app.pk %}" class="btn btn-sm btn-navy">Review &amp; Decide</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-3 small text-muted">No open applications awaiting decision right now.</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel mb-3" aria-labelledby="pd-clar-heading">
+      <div class="panel-header">
+        <h2 id="pd-clar-heading" class="panel-title">Open Clarification Threads ({{ open_clarifications|length }})</h2>
+      </div>
+      <div class="panel-body p-0">
+        {% if open_clarifications %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Open HR-interviewer clarification threads</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Candidate</th>
+                  <th scope="col">Question</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="pe-3 text-end">Open</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for th in open_clarifications %}
+                  <tr>
+                    <td class="ps-3 small fw-medium">{{ th.application.candidate_profile.full_name }}</td>
+                    <td class="small">{{ th.question|truncatechars:60 }}</td>
+                    <td><span class="status-pill status-warn">{{ th.get_status_display }}</span></td>
+                    <td class="pe-3 text-end">
+                      <a href="{% url 'interviews:hr_application_decision' th.application.pk %}" class="small">Thread</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-3 small text-muted">No open clarification threads.</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="panel mb-3" aria-labelledby="pd-fb-heading">
+      <div class="panel-header">
+        <h2 id="pd-fb-heading" class="panel-title">Feedback Awaiting Review / Publication ({{ feedback_queue|length }})</h2>
+      </div>
+      <div class="panel-body p-0">
+        {% if feedback_queue %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Candidate feedback awaiting review or Senior HR publication</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Candidate &amp; Role</th>
+                  <th scope="col">Version</th>
+                  <th scope="col">Workflow</th>
+                  <th scope="col" class="pe-3 text-end">Open</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for fb in feedback_queue %}
+                  <tr>
+                    <td class="ps-3 small">
+                      <div class="fw-medium">{{ fb.application.candidate_profile.full_name }}</div>
+                      <div class="text-muted">{{ fb.application.job.title }}</div>
+                    </td>
+                    <td class="small">v{{ fb.version_number }}</td>
+                    <td><span class="status-pill status-neutral">{{ fb.get_workflow_status_display }}</span></td>
+                    <td class="pe-3 text-end">
+                      <a href="{% url 'interviews:hr_application_decision' fb.application.pk %}" class="small">Verify</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-3 small text-muted">No unpublished feedback drafts in queue.</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel mb-3" aria-labelledby="pd-appeals-heading">
+      <div class="panel-header">
+        <h2 id="pd-appeals-heading" class="panel-title">Candidate Appeals ({{ appeals|length }})</h2>
+      </div>
+      <div class="panel-body p-0">
+        {% if appeals %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Candidate appeals for human review</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Candidate</th>
+                  <th scope="col">Job</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="pe-3 text-end">Review</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ap in appeals %}
+                  <tr>
+                    <td class="ps-3 small fw-medium">{{ ap.candidate_profile.full_name }}</td>
+                    <td class="small">{{ ap.application.job.title }}</td>
+                    <td><span class="status-pill {% if ap.status == 'resolved' %}status-ready{% else %}status-warn{% endif %}">{{ ap.get_status_display }}</span></td>
+                    <td class="pe-3 text-end">
+                      <a href="{% url 'interviews:hr_application_decision' ap.application.pk %}" class="small">Review</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-3 small text-muted">No candidate appeals submitted.</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+
+{% if recent_decisions %}
+  <section class="panel" aria-labelledby="pd-recent-heading">
+    <div class="panel-header">
+      <h2 id="pd-recent-heading" class="panel-title">Decision History ({{ recent_decisions|length }})</h2>
+    </div>
+    <div class="panel-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="visually-hidden">Proposed and approved hiring decisions</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">Candidate</th>
+              <th scope="col">Role</th>
+              <th scope="col">Decision</th>
+              <th scope="col">Approval</th>
+              <th scope="col" class="pe-3 text-end">Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in recent_decisions %}
+              <tr>
+                <td class="ps-3 small fw-medium">{{ d.candidate_profile.full_name }}</td>
+                <td class="small">{{ d.application.job.title }}</td>
+                <td>
+                  <span class="status-pill {% if d.decision == 'selected' %}status-ready{% elif d.decision == 'rejected' %}status-danger{% else %}status-warn{% endif %}">
+                    {{ d.get_decision_display }}
+                  </span>
+                </td>
+                <td class="small">
+                  {{ d.get_status_display }}
+                  {% if d.approved_by %} &bull; {{ d.approved_by.full_name }}{% endif %}
+                </td>
+                <td class="pe-3 text-end">
+                  <a href="{% url 'interviews:hr_application_decision' d.application.pk %}" class="small">Open</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

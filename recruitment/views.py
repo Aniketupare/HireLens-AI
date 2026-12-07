@@ -16,7 +16,14 @@ from ai_assistant.models import AIArtifact
 from ai_assistant.services import run_ai_resume_analysis
 from github_analyzer.forms import GitHubAnalysisTriggerForm
 from github_analyzer.models import GitHubAnalysis
-from interviews.models import Interview, InterviewAssignment
+from interviews.models import (
+    CandidateAppeal,
+    CandidateFeedback,
+    ClarificationThread,
+    HiringDecision,
+    Interview,
+    InterviewAssignment,
+)
 from core.permissions import (
     candidate_access_required,
     get_org_object_or_404,
@@ -536,6 +543,27 @@ def hr_candidate_detail(request, candidate_id):
         .first()
     )
 
+    candidate_decisions = list(
+        HiringDecision.objects.select_related("application__job", "proposed_by", "approved_by")
+        .filter(organization=org, candidate_profile=candidate)
+        .order_by("-updated_at")
+    )
+    candidate_feedbacks = list(
+        CandidateFeedback.objects.select_related("application__job", "approved_by", "published_by")
+        .filter(organization=org, application__candidate_profile=candidate)
+        .order_by("-updated_at")
+    )
+    candidate_clarifications = list(
+        ClarificationThread.objects.select_related("application__job", "requested_by", "target_interviewer")
+        .filter(organization=org, application__candidate_profile=candidate)
+        .order_by("-created_at")
+    )
+    candidate_appeals = list(
+        CandidateAppeal.objects.select_related("application__job", "reviewed_by")
+        .filter(organization=org, candidate_profile=candidate)
+        .order_by("-submitted_at")
+    )
+
     return render(
         request,
         "recruitment/hr_candidate_detail.html",
@@ -558,6 +586,10 @@ def hr_candidate_detail(request, candidate_id):
             "latest_overview": latest_overview,
             "latest_resume_ai": latest_resume_ai,
             "ai_configured": is_ai_configured(),
+            "candidate_decisions": candidate_decisions,
+            "candidate_feedbacks": candidate_feedbacks,
+            "candidate_clarifications": candidate_clarifications,
+            "candidate_appeals": candidate_appeals,
         },
     )
 
@@ -1041,6 +1073,8 @@ def candidate_applications(request):
 
 @candidate_access_required
 def candidate_application_detail(request, application_id):
+    from interviews.decision_forms import CandidateAppealForm
+
     application = get_object_or_404(
         JobApplication.objects.select_related(
             "job", "organization", "candidate_profile", "resume_document"
@@ -1048,11 +1082,29 @@ def candidate_application_detail(request, application_id):
         pk=application_id,
         candidate_profile__user=request.user,
     )
-    # Candidates MUST only see candidate-visible timeline events (never internal HR notes)
+    # Candidates MUST only see candidate-visible timeline events and Senior-HR-published feedback
     timeline = CandidateTimelineEvent.objects.filter(
         application=application,
         is_candidate_visible=True,
     ).order_by("-created_at")
+
+    published_feedback = CandidateFeedback.objects.filter(
+        application=application,
+        is_published=True,
+        workflow_status=CandidateFeedback.WorkflowStatus.PUBLISHED,
+    ).first()
+    appeals = list(
+        CandidateAppeal.objects.select_related("reviewed_by")
+        .filter(application=application)
+        .order_by("-submitted_at")
+    )
+    has_open_appeal = any(
+        a.status in {CandidateAppeal.Status.PENDING, CandidateAppeal.Status.UNDER_REVIEW}
+        for a in appeals
+    )
+    can_appeal = (
+        application.status == JobApplication.Status.REJECTED and not has_open_appeal
+    )
 
     return render(
         request,
@@ -1060,6 +1112,10 @@ def candidate_application_detail(request, application_id):
         {
             "application": application,
             "timeline": timeline,
+            "published_feedback": published_feedback,
+            "appeals": appeals,
+            "can_appeal": can_appeal,
+            "appeal_form": CandidateAppealForm(),
         },
     )
 

@@ -140,6 +140,7 @@
                         {% if app.status == 'shortlisted' or app.status == 'interview_scheduled' or app.status == 'interview_completed' or app.status == 'decision_pending' %}
                           <a href="{% url 'interviews:hr_schedule_for_application' app.pk %}" class="btn btn-sm btn-outline-secondary">Schedule Interview</a>
                         {% endif %}
+                        <a href="{% url 'interviews:hr_application_decision' app.pk %}" class="btn btn-sm btn-outline-secondary">Decision &amp; Feedback</a>
                       </div>
                     </td>
                   </tr>
@@ -456,6 +457,39 @@
       </div>
     </section>
 
+    <!-- Decisions, Clarifications, Verified Feedback & Appeals Across Applications -->
+    <section class="panel mb-3" aria-labelledby="section-decisions-history">
+      <div class="panel-header">
+        <h2 id="section-decisions-history" class="panel-title">Decisions, Feedback &amp; Appeals ({{ candidate_decisions|length }})</h2>
+      </div>
+      <div class="panel-body small">
+        {% if candidate_decisions %}
+          {% for dec in candidate_decisions %}
+            <div class="pb-2 mb-2 border-bottom">
+              <div class="d-flex justify-content-between align-items-center">
+                <a href="{% url 'interviews:hr_application_decision' dec.application.pk %}" class="fw-semibold">{{ dec.application.job.title }}</a>
+                <span class="status-pill {% if dec.status == 'approved' %}status-ready{% else %}status-warn{% endif %}">
+                  {{ dec.get_decision_display }} ({{ dec.get_status_display }})
+                </span>
+              </div>
+              <div class="text-muted">{{ dec.decision_reason }}</div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-2">No hiring decisions proposed or approved yet.</p>
+        {% endif %}
+        {% if candidate_clarifications %}
+          <div class="mt-2"><strong>Clarifications:</strong> {{ candidate_clarifications|length }} recorded.</div>
+        {% endif %}
+        {% if candidate_feedbacks %}
+          <div><strong>Feedback Records:</strong> {{ candidate_feedbacks|length }} recorded.</div>
+        {% endif %}
+        {% if candidate_appeals %}
+          <div><strong>Appeals:</strong> {{ candidate_appeals|length }} submitted.</div>
+        {% endif %}
+      </div>
+    </section>
+
     <!-- Reserved Future Integration Points -->
     <section class="panel" aria-labelledby="section-future">
       <div class="panel-header">
@@ -463,8 +497,7 @@
       </div>
       <div class="panel-body small text-muted">
         <ul class="mb-0 ps-3">
-          <li>HR Clarification Threads, Feedback Approval &amp; Candidate Appeals (Planned in Phase 7)</li>
-          <li>ReportLab Offer Letters &amp; Onboarding Checklists (Planned in Phase 8)</li>
+          <li>ReportLab Offer Letters, Acceptance Workflow &amp; Onboarding Checklists (Planned in Phase 8)</li>
         </ul>
       </div>
     </section>

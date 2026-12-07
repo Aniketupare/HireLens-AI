@@ -10,7 +10,8 @@
 - **Explainable GitHub Verification:** Public GitHub REST API analysis with `radon` and Python `ast` code complexity/documentation inspection, alias-based skill verification, and neutral handling of missing/private GitHub profiles.
 - **Human-Led Interview Management (Phase 5):** Custom interview templates, multi-round panels, FullCalendar & `.ics` scheduling, one-click private Daily.co rooms, structured interviewer notes, and mandatory recommendation reasoning.
 - **Grounded Gemini AI Assistance (Phase 6):** Candidate overviews, skill gap analysis, natural-language resume search, adaptive follow-up question suggestions, and HR-verified feedback drafts via the official `google-genai` SDK.
-- **Hiring Decisions, History & Onboarding (Phases 7–8):** HR clarification threads, human-approved candidate feedback, candidate appeals, searchable candidate timelines preserving reapplications, ReportLab PDF offer letters, and onboarding document verification.
+- **Hiring Decisions, Verified Feedback & Appeals (Phase 7):** Panel recommendations with draft/revision support, confidential HR-interviewer clarification threads, Senior-HR-only final approvals (including pre-interview rejections) with ATS bypass prevention, human-verified feedback publication gate, candidate appeals, and searchable candidate timelines preserving reapplications.
+- **Offers & Onboarding (Planned in Phase 8):** ReportLab PDF offer letters and onboarding document verification.
 
 ## Documentation Index
 

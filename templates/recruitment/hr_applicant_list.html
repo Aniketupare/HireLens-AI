@@ -114,6 +114,7 @@
               <td class="small text-muted">{{ app.applied_at|date:"Y-m-d" }}</td>
               <td class="pe-3 text-end text-nowrap">
                 <a href="{% url 'recruitment:hr_candidate_detail' app.candidate_profile.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+                <a href="{% url 'interviews:hr_application_decision' app.pk %}" class="btn btn-sm btn-outline-secondary">Decision</a>
                 {% if app.status == 'applied' or app.status == 'under_review' %}
                   <form method="post" action="{% url 'recruitment:hr_shortlist_toggle' app.pk %}" class="d-inline">
                     {% csrf_token %}

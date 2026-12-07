@@ -81,12 +81,12 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ## Phase 7: Hiring Decisions, HR Approvals & Candidate Appeals
 
-- [ ] Implement `HiringDecisionThread`: internal HR-interviewer comments and clarification requests
-- [ ] Implement HR feedback draft editing and explicit approval gate before candidate visibility
-- [ ] Implement final HR hiring decision workflow (Selected / Rejected / Hold) with mandatory reasoning
-- [ ] Implement Candidate Appeal submission on rejected applications and HR appeal review workflow
-- [ ] Ensure all decision, approval, and appeal events record into `CandidateTimelineEvent` and trigger `Notification` alerts
-- [ ] Write end-to-end permission tests verifying candidates never see unapproved feedback or internal notes
+- [x] Extend `InterviewEvaluation` (draft saving, `assessment_evidence`, revision preservation) & add `ClarificationThread` internal HR-interviewer discussions
+- [x] Implement `CandidateFeedback` verification workflow (`AI/Manual Draft -> Interviewer Review -> HR Review -> Senior HR Approval -> Published Feedback`) with edit-invalidation hashing and candidate-safe preview
+- [x] Implement `HiringDecision` workflow (`Selected` / `Rejected` / `On Hold`) with mandatory reason, Normal HR proposals, Senior HR final approval gate, pre-interview rejection support, and ATS bypass removal
+- [x] Implement `CandidateAppeal` submission on rejected applications and Senior HR uphold/revise resolution workflow
+- [x] Record all Phase 7 decision, evaluation, clarification, feedback, and appeal events into `CandidateTimelineEvent` and trigger `Notification` alerts
+- [x] Lock governance models read-only in Django Admin and write end-to-end RBAC, approval-invalidation, isolation, and dashboard tests
 
 ---
 

@@ -24,6 +24,15 @@ class Notification(models.Model):
         INTERVIEW_CANCELLED = "interview_cancelled", "Interview Cancelled"
         EVALUATION_PENDING = "evaluation_pending", "Evaluation Pending"
         EVALUATION_SUBMITTED = "evaluation_submitted", "Evaluation Submitted"
+        CLARIFICATION_REQUESTED = "clarification_requested", "Clarification Requested"
+        CLARIFICATION_ANSWERED = "clarification_answered", "Clarification Answered"
+        FEEDBACK_READY_FOR_REVIEW = "feedback_ready_for_review", "Feedback Ready for Review"
+        FEEDBACK_RETURNED = "feedback_returned", "Feedback Returned for Correction"
+        DECISION_PROPOSED = "decision_proposed", "Decision Proposed"
+        DECISION_APPROVED = "decision_approved", "Hiring Decision Approved"
+        FEEDBACK_PUBLISHED = "feedback_published", "Candidate Feedback Published"
+        APPEAL_SUBMITTED = "appeal_submitted", "Candidate Appeal Submitted"
+        APPEAL_RESOLVED = "appeal_resolved", "Candidate Appeal Resolved"
         GENERAL = "general", "General"
 
     organization = models.ForeignKey(

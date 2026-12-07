@@ -13,6 +13,7 @@
     </p>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'interviews:hr_application_decision' interview.application.pk %}" class="btn btn-sm btn-navy">Decision &amp; Clarifications</a>
     <a href="{% url 'interviews:download_interview_ics' interview.pk %}" class="btn btn-sm btn-outline-secondary">Download .ICS</a>
     <a href="{% url 'interviews:hr_interview_list' %}" class="btn btn-sm btn-outline-secondary">All Interviews</a>
   </div>

@@ -454,13 +454,18 @@ class RecruitmentPhaseThreeTests(TestCase):
         self.assertEqual(app1.status, JobApplication.Status.SHORTLISTED)
         self.assertTrue(app1.is_shortlisted)
 
-        # Attempt invalid jump to 'hired' or 'interview_scheduled' in Phase 3
-        self.client.post(
-            reverse("recruitment:hr_application_status_update", args=[app1.pk]),
-            {"status": JobApplication.Status.HIRED},
-        )
-        app1.refresh_from_db()
-        self.assertEqual(app1.status, JobApplication.Status.SHORTLISTED)
+        # Attempt invalid jumps (hired, selected, or direct ATS rejected bypassing Senior HR decision gate)
+        for blocked_status in (
+            JobApplication.Status.HIRED,
+            JobApplication.Status.SELECTED,
+            JobApplication.Status.REJECTED,
+        ):
+            self.client.post(
+                reverse("recruitment:hr_application_status_update", args=[app1.pk]),
+                {"status": blocked_status},
+            )
+            app1.refresh_from_db()
+            self.assertEqual(app1.status, JobApplication.Status.SHORTLISTED)
 
         # HR adds confidential internal note
         self.client.post(

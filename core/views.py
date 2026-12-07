@@ -14,7 +14,15 @@ from core.permissions import (
     resolve_active_membership,
     scope_to_organization,
 )
-from interviews.models import Interview, InterviewAssignment, InterviewEvaluation
+from interviews.models import (
+    CandidateAppeal,
+    CandidateFeedback,
+    ClarificationThread,
+    HiringDecision,
+    Interview,
+    InterviewAssignment,
+    InterviewEvaluation,
+)
 from recruitment.models import (
     CandidateTimelineEvent,
     Job,
@@ -105,6 +113,114 @@ def hr_dashboard(request):
         if membership.is_senior_hr
         else None
     )
+
+    # Phase 7 real operational queues (HR & Senior HR)
+    completed_interviews_recent = list(
+        scope_to_organization(
+            Interview.objects.select_related("application__job", "candidate_profile"),
+            org,
+        )
+        .filter(status=Interview.Status.COMPLETED)
+        .order_by("-updated_at")[:6]
+    )
+    pending_evaluations_hr = []
+    for iv in completed_interviews_recent:
+        assigned_cnt = iv.assignments.count()
+        submitted_cnt = iv.evaluations.filter(is_draft=False).count()
+        if submitted_cnt < assigned_cnt:
+            iv.pending_eval_count = assigned_cnt - submitted_cnt
+            pending_evaluations_hr.append(iv)
+
+    candidates_awaiting_decision = list(
+        org_applications.select_related("job", "candidate_profile")
+        .filter(
+            status__in=[
+                JobApplication.Status.INTERVIEW_COMPLETED,
+                JobApplication.Status.DECISION_PENDING,
+            ]
+        )
+        .order_by("-updated_at")[:6]
+    )
+    open_clarifications = list(
+        scope_to_organization(
+            ClarificationThread.objects.select_related(
+                "application__job", "application__candidate_profile", "target_interviewer"
+            ),
+            org,
+        )
+        .exclude(status=ClarificationThread.Status.RESOLVED)
+        .order_by("-updated_at")[:6]
+    )
+    feedback_awaiting_review = list(
+        scope_to_organization(
+            CandidateFeedback.objects.select_related("application__job", "application__candidate_profile"),
+            org,
+        )
+        .filter(
+            workflow_status__in=[
+                CandidateFeedback.WorkflowStatus.DRAFT,
+                CandidateFeedback.WorkflowStatus.INTERVIEWER_REVIEWED,
+                CandidateFeedback.WorkflowStatus.RETURNED,
+            ]
+        )
+        .order_by("-updated_at")[:6]
+    )
+
+    pending_final_approvals = (
+        list(
+            scope_to_organization(
+                HiringDecision.objects.select_related("application__job", "candidate_profile", "proposed_by"),
+                org,
+            )
+            .filter(status=HiringDecision.WorkflowStatus.PROPOSED)
+            .order_by("-updated_at")[:6]
+        )
+        if membership.is_senior_hr
+        else []
+    )
+    pending_feedback_publication = (
+        list(
+            scope_to_organization(
+                CandidateFeedback.objects.select_related("application__job", "application__candidate_profile"),
+                org,
+            )
+            .filter(
+                workflow_status__in=[
+                    CandidateFeedback.WorkflowStatus.HR_REVIEWED,
+                    CandidateFeedback.WorkflowStatus.APPROVED,
+                ],
+                is_published=False,
+            )
+            .order_by("-updated_at")[:6]
+        )
+        if membership.is_senior_hr
+        else []
+    )
+    open_appeals = (
+        list(
+            scope_to_organization(
+                CandidateAppeal.objects.select_related("application__job", "candidate_profile"),
+                org,
+            )
+            .exclude(status=CandidateAppeal.Status.RESOLVED)
+            .order_by("-submitted_at")[:6]
+        )
+        if membership.is_senior_hr
+        else []
+    )
+    recent_hiring_decisions = (
+        list(
+            scope_to_organization(
+                HiringDecision.objects.select_related("application__job", "candidate_profile", "approved_by"),
+                org,
+            )
+            .filter(status=HiringDecision.WorkflowStatus.APPROVED)
+            .order_by("-approved_at")[:6]
+        )
+        if membership.is_senior_hr
+        else []
+    )
+
     return render(
         request,
         "dashboards/hr_dashboard.html",
@@ -120,6 +236,15 @@ def hr_dashboard(request):
             "recent_activity": recent_activity,
             "member_count": member_count,
             "pending_invites_count": pending_invites_count,
+            "completed_interviews_recent": completed_interviews_recent,
+            "pending_evaluations_hr": pending_evaluations_hr,
+            "candidates_awaiting_decision": candidates_awaiting_decision,
+            "open_clarifications": open_clarifications,
+            "feedback_awaiting_review": feedback_awaiting_review,
+            "pending_final_approvals": pending_final_approvals,
+            "pending_feedback_publication": pending_feedback_publication,
+            "open_appeals": open_appeals,
+            "recent_hiring_decisions": recent_hiring_decisions,
         },
     )
 
@@ -141,7 +266,7 @@ def interviewer_dashboard(request):
     )
     submitted_interview_ids = set(
         InterviewEvaluation.objects.filter(
-            organization=org, interviewer=request.user
+            organization=org, interviewer=request.user, is_draft=False
         ).values_list("interview_id", flat=True)
     )
 
@@ -163,6 +288,30 @@ def interviewer_dashboard(request):
             if not iv.has_submitted_eval:
                 pending_evaluations.append(iv)
 
+    clarification_requests = list(
+        ClarificationThread.objects.select_related("application__job", "application__candidate_profile", "interview")
+        .filter(
+            organization=org,
+            target_interviewer=request.user,
+            status__in=[ClarificationThread.Status.OPEN, ClarificationThread.Status.ANSWERED],
+        )
+        .order_by("-created_at")[:6]
+    )
+    assigned_app_ids = [a.interview.application_id for a in assignments]
+    feedback_drafts_to_review = list(
+        CandidateFeedback.objects.select_related("application__job", "application__candidate_profile", "interview")
+        .filter(
+            organization=org,
+            application_id__in=assigned_app_ids,
+            workflow_status__in=[
+                CandidateFeedback.WorkflowStatus.DRAFT,
+                CandidateFeedback.WorkflowStatus.RETURNED,
+            ],
+            is_published=False,
+        )
+        .order_by("-updated_at")[:6]
+    )
+
     return render(
         request,
         "dashboards/interviewer_dashboard.html",
@@ -173,6 +322,8 @@ def interviewer_dashboard(request):
             "upcoming_interviews": upcoming_interviews,
             "completed_interviews": completed_interviews,
             "pending_evaluations": pending_evaluations,
+            "clarification_requests": clarification_requests,
+            "feedback_drafts_to_review": feedback_drafts_to_review,
         },
     )
 
@@ -213,6 +364,20 @@ def candidate_dashboard(request):
         .filter(candidate_profile__user=request.user, is_candidate_visible=True)
         .order_by("-created_at")[:8]
     )
+    published_feedbacks = list(
+        CandidateFeedback.objects.select_related("organization", "application__job")
+        .filter(
+            application__candidate_profile__user=request.user,
+            is_published=True,
+            workflow_status=CandidateFeedback.WorkflowStatus.PUBLISHED,
+        )
+        .order_by("-published_at")[:6]
+    )
+    my_appeals = list(
+        CandidateAppeal.objects.select_related("organization", "application__job")
+        .filter(candidate_profile__user=request.user)
+        .order_by("-submitted_at")[:6]
+    )
 
     return render(
         request,
@@ -226,6 +391,8 @@ def candidate_dashboard(request):
             "total_applications_count": total_applications_count,
             "my_interviews": my_interviews,
             "recent_activity": recent_activity,
+            "published_feedbacks": published_feedbacks,
+            "my_appeals": my_appeals,
         },
     )
 

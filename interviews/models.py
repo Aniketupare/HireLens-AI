@@ -1,4 +1,6 @@
 from datetime import timedelta
+import hashlib
+import json
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -313,17 +315,21 @@ class InterviewEvaluation(models.Model):
     problem_solving_score = models.PositiveSmallIntegerField(null=True, blank=True)
     communication_score = models.PositiveSmallIntegerField(null=True, blank=True)
     custom_criteria_scores = models.JSONField(default=dict, blank=True)
-    strengths = models.TextField()
+    strengths = models.TextField(blank=True)
     areas_for_improvement = models.TextField(blank=True)
-    recommendation = models.CharField(max_length=20, choices=Recommendation.choices)
-    recommendation_reason = models.TextField()
+    assessment_evidence = models.TextField(blank=True)
+    recommendation = models.CharField(
+        max_length=20, choices=Recommendation.choices, blank=True
+    )
+    recommendation_reason = models.TextField(blank=True)
     additional_comments = models.TextField(blank=True)
+    is_draft = models.BooleanField(default=False)
     revision_history = models.JSONField(default=list, blank=True)
-    submitted_at = models.DateTimeField(auto_now_add=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-submitted_at"]
+        ordering = ["-submitted_at", "-updated_at"]
         constraints = [
             models.UniqueConstraint(
                 fields=["interview", "interviewer"],
@@ -337,18 +343,387 @@ class InterviewEvaluation(models.Model):
 
     def clean(self):
         super().clean()
-        if not (self.recommendation_reason or "").strip():
-            raise ValidationError(
-                {"recommendation_reason": "A written reason is mandatory for every recommendation."}
-            )
-        if not (self.strengths or "").strip():
-            raise ValidationError({"strengths": "Please summarize observed strengths."})
+        if not self.is_draft:
+            if not (self.recommendation or "").strip():
+                raise ValidationError(
+                    {"recommendation": "Select, Reject, or Hold recommendation is required."}
+                )
+            if not (self.recommendation_reason or "").strip():
+                raise ValidationError(
+                    {"recommendation_reason": "A written reason is mandatory for every recommendation."}
+                )
+            if not (self.strengths or "").strip():
+                raise ValidationError({"strengths": "Please summarize observed strengths."})
 
     def save(self, *args, **kwargs):
         self.recommendation_reason = (self.recommendation_reason or "").strip()
         self.strengths = (self.strengths or "").strip()
+        self.assessment_evidence = (self.assessment_evidence or "").strip()
+        if not self.is_draft and self.submitted_at is None:
+            self.submitted_at = timezone.now()
         self.full_clean()
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.interviewer.full_name}: {self.get_recommendation_display()} ({self.interview.title})"
+        label = "Draft" if self.is_draft else self.get_recommendation_display()
+        return f"{self.interviewer.full_name}: {label} ({self.interview.title})"
+
+
+class ClarificationThread(models.Model):
+    """Confidential HR / Senior HR clarification request and assigned interviewer reply."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        ANSWERED = "answered", "Answered"
+        RESOLVED = "resolved", "Resolved"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="clarification_threads",
+    )
+    application = models.ForeignKey(
+        JobApplication,
+        on_delete=models.CASCADE,
+        related_name="clarification_threads",
+    )
+    interview = models.ForeignKey(
+        Interview,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="clarification_threads",
+    )
+    evaluation = models.ForeignKey(
+        InterviewEvaluation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="clarification_threads",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="requested_clarifications",
+    )
+    target_interviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_clarifications",
+    )
+    question = models.TextField()
+    # Chronological list of {author_id, author_name, author_role, body, created_at}
+    replies = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_clarifications",
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["organization", "application", "status"]),
+            models.Index(fields=["organization", "target_interviewer", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Clarification on {self.application.candidate_profile.full_name} ({self.get_status_display()})"
+
+
+class CandidateFeedback(models.Model):
+    """Human-verified candidate feedback with strict approval-version gate before publication."""
+
+    class SourceType(models.TextChoices):
+        AI_ASSISTED = "ai_assisted", "AI Draft Verified by Humans"
+        MANUAL = "manual", "Manual Human Feedback"
+
+    class WorkflowStatus(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        INTERVIEWER_REVIEWED = "interviewer_reviewed", "Interviewer Reviewed"
+        HR_REVIEWED = "hr_reviewed", "HR Reviewed (Awaiting Senior HR Approval)"
+        RETURNED = "returned_for_correction", "Returned for Correction"
+        APPROVED = "approved", "Approved by Senior HR"
+        PUBLISHED = "published", "Published to Candidate"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="candidate_feedbacks",
+    )
+    application = models.OneToOneField(
+        JobApplication,
+        on_delete=models.CASCADE,
+        related_name="candidate_feedback",
+    )
+    interview = models.ForeignKey(
+        Interview,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="candidate_feedbacks",
+    )
+    source_artifact = models.ForeignKey(
+        "ai_assistant.AIArtifact",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="linked_feedbacks",
+    )
+    source_type = models.CharField(
+        max_length=25,
+        choices=SourceType.choices,
+        default=SourceType.MANUAL,
+    )
+    workflow_status = models.CharField(
+        max_length=30,
+        choices=WorkflowStatus.choices,
+        default=WorkflowStatus.DRAFT,
+    )
+    outcome_label = models.CharField(max_length=50, blank=True)
+    interview_round_label = models.CharField(max_length=120, blank=True)
+    strengths = models.TextField(blank=True)
+    areas_for_improvement = models.TextField(blank=True)
+    assessment_gaps = models.TextField(blank=True)
+    outcome_explanation = models.TextField()
+    actionable_suggestions = models.TextField(blank=True)
+    version_number = models.PositiveIntegerField(default=1)
+    approved_version_number = models.PositiveIntegerField(null=True, blank=True)
+    approved_content_hash = models.CharField(max_length=64, blank=True)
+    is_published = models.BooleanField(default=False)
+    return_reason = models.TextField(blank=True)
+    original_ai_snapshot = models.JSONField(default=dict, blank=True)
+    revision_history = models.JSONField(default=list, blank=True)
+    interviewer_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="interviewer_reviewed_feedbacks",
+    )
+    interviewer_reviewed_at = models.DateTimeField(null=True, blank=True)
+    hr_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="hr_reviewed_feedbacks",
+    )
+    hr_reviewed_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_feedbacks",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="published_feedbacks",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["organization", "workflow_status", "updated_at"]),
+            models.Index(fields=["organization", "is_published"]),
+        ]
+
+    def compute_content_hash(self) -> str:
+        payload = {
+            "outcome_label": (self.outcome_label or "").strip(),
+            "interview_round_label": (self.interview_round_label or "").strip(),
+            "strengths": (self.strengths or "").strip(),
+            "areas_for_improvement": (self.areas_for_improvement or "").strip(),
+            "assessment_gaps": (self.assessment_gaps or "").strip(),
+            "outcome_explanation": (self.outcome_explanation or "").strip(),
+            "actionable_suggestions": (self.actionable_suggestions or "").strip(),
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+    def is_exact_approved_version(self) -> bool:
+        return bool(
+            self.workflow_status in {self.WorkflowStatus.APPROVED, self.WorkflowStatus.PUBLISHED}
+            and self.approved_by_id
+            and self.approved_version_number == self.version_number
+            and self.approved_content_hash == self.compute_content_hash()
+        )
+
+    def invalidate_approval(self):
+        self.approved_by = None
+        self.approved_at = None
+        self.approved_version_number = None
+        self.approved_content_hash = ""
+        self.is_published = False
+
+    def __str__(self):
+        return f"Feedback for {self.application.candidate_profile.full_name} ({self.get_workflow_status_display()})"
+
+
+class HiringDecision(models.Model):
+    """Final human-led hiring decision with mandatory reason and Senior HR approval gate."""
+
+    class Decision(models.TextChoices):
+        SELECTED = "selected", "Selected"
+        REJECTED = "rejected", "Rejected"
+        ON_HOLD = "on_hold", "On Hold"
+
+    class WorkflowStatus(models.TextChoices):
+        PROPOSED = "proposed", "Proposed (Awaiting Senior HR Approval)"
+        APPROVED = "approved", "Approved Final Decision"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="hiring_decisions",
+    )
+    candidate_profile = models.ForeignKey(
+        CandidateProfile,
+        on_delete=models.CASCADE,
+        related_name="hiring_decisions",
+    )
+    application = models.OneToOneField(
+        JobApplication,
+        on_delete=models.CASCADE,
+        related_name="hiring_decision",
+    )
+    relevant_interview_ids = models.JSONField(default=list, blank=True)
+    panel_recommendations_snapshot = models.JSONField(default=list, blank=True)
+    decision = models.CharField(max_length=20, choices=Decision.choices)
+    decision_reason = models.TextField()
+    overrides_panel = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=20,
+        choices=WorkflowStatus.choices,
+        default=WorkflowStatus.PROPOSED,
+    )
+    proposed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="proposed_hiring_decisions",
+    )
+    proposed_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_hiring_decisions",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    associated_feedback = models.OneToOneField(
+        CandidateFeedback,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="hiring_decision",
+    )
+    revision_history = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["organization", "status", "updated_at"]),
+            models.Index(fields=["organization", "decision", "approved_at"]),
+        ]
+
+    def clean(self):
+        super().clean()
+        if not (self.decision_reason or "").strip():
+            raise ValidationError(
+                {"decision_reason": "A mandatory written reason is required for every hiring decision."}
+            )
+        if self.status == self.WorkflowStatus.APPROVED and not self.approved_by_id:
+            raise ValidationError("Approved decisions must record the approving Senior HR user.")
+
+    def save(self, *args, **kwargs):
+        self.decision_reason = (self.decision_reason or "").strip()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.candidate_profile.full_name}: {self.get_decision_display()} ({self.get_status_display()})"
+
+
+class CandidateAppeal(models.Model):
+    """Human review appeal submitted by a candidate for their own rejected application."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        UNDER_REVIEW = "under_review", "Under Review"
+        RESOLVED = "resolved", "Resolved"
+
+    class ResolutionOutcome(models.TextChoices):
+        UPHELD = "upheld", "Original Decision Upheld"
+        REVISED = "revised", "Decision Revised"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="candidate_appeals",
+    )
+    candidate_profile = models.ForeignKey(
+        CandidateProfile,
+        on_delete=models.CASCADE,
+        related_name="appeals",
+    )
+    application = models.ForeignKey(
+        JobApplication,
+        on_delete=models.CASCADE,
+        related_name="appeals",
+    )
+    hiring_decision = models.ForeignKey(
+        HiringDecision,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="appeals",
+    )
+    appeal_reason = models.TextField()
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    resolution_outcome = models.CharField(
+        max_length=20, choices=ResolutionOutcome.choices, blank=True
+    )
+    revised_decision = models.CharField(
+        max_length=20, choices=HiringDecision.Decision.choices, blank=True
+    )
+    hr_response = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_appeals",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+        indexes = [
+            models.Index(fields=["organization", "application", "status"]),
+            models.Index(fields=["organization", "status", "submitted_at"]),
+        ]
+
+    def __str__(self):
+        return f"Appeal by {self.candidate_profile.full_name} ({self.get_status_display()})"

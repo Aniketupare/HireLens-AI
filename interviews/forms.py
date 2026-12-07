@@ -276,7 +276,8 @@ class InterviewEvaluationForm(forms.Form):
         required=False,
     )
     strengths = forms.CharField(
-        label="Observed strengths",
+        label="Technical & observed strengths",
+        required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
     areas_for_improvement = forms.CharField(
@@ -284,23 +285,31 @@ class InterviewEvaluationForm(forms.Form):
         required=False,
         widget=forms.Textarea(attrs={"rows": 2}),
     )
+    assessment_evidence = forms.CharField(
+        label="Relevant assessment evidence (notes, code discussion, problem-solving examples)",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
     recommendation = forms.ChoiceField(
         label="Recommendation",
-        choices=InterviewEvaluation.Recommendation.choices,
+        choices=[("", "Select recommendation...")] + list(InterviewEvaluation.Recommendation.choices),
+        required=False,
     )
     recommendation_reason = forms.CharField(
         label="Mandatory recommendation reason",
+        required=False,
         widget=forms.Textarea(
             attrs={"rows": 3, "placeholder": "Explain the evidence supporting Select, Reject, or Hold."}
         ),
     )
     additional_comments = forms.CharField(
-        label="Additional comments (optional)",
+        label="Additional internal comments (optional)",
         required=False,
         widget=forms.Textarea(attrs={"rows": 2}),
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, is_draft: bool = False, **kwargs):
+        self.is_draft = is_draft
         super().__init__(*args, **kwargs)
         _apply_bootstrap_classes(self)
 
@@ -317,14 +326,16 @@ class InterviewEvaluationForm(forms.Form):
     def clean_communication_score(self):
         return self._clean_score("communication_score")
 
-    def clean_strengths(self):
-        val = (self.cleaned_data.get("strengths") or "").strip()
-        if not val:
-            raise ValidationError("Please document observed strengths.")
-        return val
-
-    def clean_recommendation_reason(self):
-        val = (self.cleaned_data.get("recommendation_reason") or "").strip()
-        if not val:
-            raise ValidationError("A written reason is mandatory for every recommendation.")
-        return val
+    def clean(self):
+        cleaned = super().clean()
+        if not self.is_draft:
+            if not (cleaned.get("recommendation") or "").strip():
+                self.add_error("recommendation", "Please choose Select, Reject, or Hold.")
+            if not (cleaned.get("strengths") or "").strip():
+                self.add_error("strengths", "Please document observed strengths.")
+            if not (cleaned.get("recommendation_reason") or "").strip():
+                self.add_error(
+                    "recommendation_reason",
+                    "A written reason is mandatory for every recommendation.",
+                )
+        return cleaned

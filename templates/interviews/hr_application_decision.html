@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+
+{% block title %}Decision &amp; Feedback | {{ candidate.full_name }} | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">{{ candidate.full_name }} &mdash; {{ application.job.title }}</h1>
+    <p class="page-subtitle mb-0">
+      Application Stage: <strong>{{ application.get_status_display }}</strong> &bull;
+      Skill Overlap: {{ application.skill_match_percent|floatformat:0 }}%
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'recruitment:hr_candidate_detail' candidate.pk %}" class="btn btn-sm btn-outline-secondary">Full Candidate History</a>
+    <a href="{% url 'interviews:hr_pending_decisions' %}" class="btn btn-sm btn-outline-secondary">Decisions Queue</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Left Column: Panel Recommendations, Clarifications, Appeals -->
+  <div class="col-lg-6">
+    <!-- 1. Individual Panel Recommendations -->
+    <section class="panel mb-3" aria-labelledby="dec-panel-heading">
+      <div class="panel-header">
+        <h2 id="dec-panel-heading" class="panel-title">Individual Interviewer Recommendations ({{ evaluations|length }})</h2>
+      </div>
+      <div class="panel-body small">
+        {% if evaluations %}
+          {% for ev in evaluations %}
+            <div class="pb-3 mb-3 border-bottom">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>{{ ev.interviewer.full_name }} &mdash; Round {{ ev.interview.round_number }} ({{ ev.interview.round_name }})</strong>
+                <span class="status-pill {% if ev.recommendation == 'select' %}status-ready{% elif ev.recommendation == 'reject' %}status-danger{% else %}status-warn{% endif %}">
+                  {{ ev.get_recommendation_display }}
+                </span>
+              </div>
+              <div class="text-muted mb-1">
+                Submitted: {{ ev.submitted_at|date:"Y-m-d H:i"|default:"-" }} UTC
+                {% if ev.revision_history %} &bull; {{ ev.revision_history|length }} prior revision{{ ev.revision_history|length|pluralize }}{% endif %}
+              </div>
+              <div><strong>Reason:</strong> {{ ev.recommendation_reason }}</div>
+              <div><strong>Strengths:</strong> {{ ev.strengths }}</div>
+              {% if ev.areas_for_improvement %}<div><strong>Improvements:</strong> {{ ev.areas_for_improvement }}</div>{% endif %}
+              {% if ev.assessment_evidence %}<div><strong>Evidence:</strong> {{ ev.assessment_evidence }}</div>{% endif %}
+              {% if ev.additional_comments %}<div class="text-muted"><strong>Internal comments:</strong> {{ ev.additional_comments }}</div>{% endif %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">
+            No submitted interview evaluations recorded (supports pre-interview decision review without fabricating interview records).
+          </p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- 2. Confidential HR-Interviewer Clarification Threads -->
+    <section class="panel mb-3" aria-labelledby="dec-clar-heading">
+      <div class="panel-header">
+        <h2 id="dec-clar-heading" class="panel-title">Confidential HR Clarifications ({{ clarifications|length }})</h2>
+      </div>
+      <div class="panel-body small">
+        <form method="post" class="pb-3 mb-3 border-bottom">
+          {% csrf_token %}
+          <input type="hidden" name="form_type" value="clarification_create">
+          <div class="mb-2">
+            <label for="{{ clar_form.target_evaluation.id_for_label }}" class="form-label fw-medium mb-1">{{ clar_form.target_evaluation.label }}</label>
+            {{ clar_form.target_evaluation }}
+          </div>
+          <div class="mb-2">
+            <label for="{{ clar_form.question.id_for_label }}" class="form-label fw-medium mb-1">{{ clar_form.question.label }}</label>
+            {{ clar_form.question }}
+          </div>
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Request Clarification</button>
+        </form>
+
+        {% if clarifications %}
+          {% for th in clarifications %}
+            <div class="pb-3 mb-3 border-bottom">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>Asked by {{ th.requested_by.full_name|default:"HR" }}{% if th.target_interviewer %} &rarr; {{ th.target_interviewer.full_name }}{% endif %}</strong>
+                <span class="status-pill {% if th.status == 'resolved' %}status-ready{% else %}status-warn{% endif %}">{{ th.get_status_display }}</span>
+              </div>
+              <p class="mb-2">{{ th.question }}</p>
+              {% if th.replies %}
+                <ul class="list-unstyled ps-3 border-start mb-2">
+                  {% for r in th.replies %}
+                    <li class="mb-1">
+                      <strong>{{ r.author_name }}:</strong> {{ r.body }}
+                      <span class="text-muted">({{ r.created_at|slice:":16" }})</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+              {% if th.status != 'resolved' %}
+                <form method="post" class="d-flex gap-2 mb-1">
+                  {% csrf_token %}
+                  <input type="hidden" name="form_type" value="clarification_reply">
+                  <input type="hidden" name="thread_id" value="{{ th.pk }}">
+                  <label for="hr-clar-reply-{{ th.pk }}" class="visually-hidden">Reply</label>
+                  <input id="hr-clar-reply-{{ th.pk }}" type="text" name="reply" class="form-control form-control-sm" placeholder="Add follow-up note...">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">Reply</button>
+                </form>
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="form_type" value="clarification_resolve">
+                  <input type="hidden" name="thread_id" value="{{ th.pk }}">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">Mark Resolved</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">No clarification requests recorded.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- 3. Candidate Appeals -->
+    <section class="panel" aria-labelledby="dec-appeals-heading">
+      <div class="panel-header">
+        <h2 id="dec-appeals-heading" class="panel-title">Candidate Appeals ({{ appeals|length }})</h2>
+      </div>
+      <div class="panel-body small">
+        {% if appeals %}
+          {% for ap in appeals %}
+            <div class="pb-3 mb-3 border-bottom">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>Submitted {{ ap.submitted_at|date:"Y-m-d H:i" }} UTC</strong>
+                <span class="status-pill {% if ap.status == 'resolved' %}status-ready{% else %}status-warn{% endif %}">{{ ap.get_status_display }}</span>
+              </div>
+              <p class="mb-2"><strong>Candidate Reason:</strong> {{ ap.appeal_reason }}</p>
+              {% if ap.status == 'resolved' %}
+                <div><strong>Resolution:</strong> {{ ap.get_resolution_outcome_display }}{% if ap.revised_decision %} &rarr; {{ ap.get_revised_decision_display }}{% endif %}</div>
+                <div><strong>Senior HR Response:</strong> {{ ap.hr_response }}</div>
+                <div class="text-muted">Reviewed by {{ ap.reviewed_by.full_name|default:"Senior HR" }} on {{ ap.reviewed_at|date:"Y-m-d H:i" }} UTC</div>
+              {% elif membership.is_senior_hr %}
+                {% if ap.status == 'pending' %}
+                  <form method="post" class="mb-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="appeal_under_review">
+                    <input type="hidden" name="appeal_id" value="{{ ap.pk }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Mark Under Review</button>
+                  </form>
+                {% endif %}
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="form_type" value="resolve_appeal">
+                  <input type="hidden" name="appeal_id" value="{{ ap.pk }}">
+                  <div class="row g-2 mb-2">
+                    <div class="col-md-6">
+                      <label for="{{ appeal_form.resolution_outcome.id_for_label }}" class="form-label fw-medium mb-1">{{ appeal_form.resolution_outcome.label }}</label>
+                      {{ appeal_form.resolution_outcome }}
+                    </div>
+                    <div class="col-md-6">
+                      <label for="{{ appeal_form.revised_decision.id_for_label }}" class="form-label fw-medium mb-1">{{ appeal_form.revised_decision.label }}</label>
+                      {{ appeal_form.revised_decision }}
+                    </div>
+                  </div>
+                  <div class="mb-2">
+                    <label for="{{ appeal_form.hr_response.id_for_label }}" class="form-label fw-medium mb-1">{{ appeal_form.hr_response.label }}</label>
+                    {{ appeal_form.hr_response }}
+                  </div>
+                  <button type="submit" class="btn btn-sm btn-navy">Resolve Appeal</button>
+                </form>
+              {% else %}
+                <p class="text-muted mb-0">Only Senior HR can review and resolve candidate appeals.</p>
+              {% endif %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">No appeals submitted for this application.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <!-- Right Column: Final Hiring Decision & Human-Verified Feedback -->
+  <div class="col-lg-6">
+    <!-- 4. Final Hiring Decision Gate -->
+    <section class="panel mb-3" aria-labelledby="dec-final-heading">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="dec-final-heading" class="panel-title">Final Hiring Decision</h2>
+        {% if decision_obj %}
+          <span class="status-pill {% if decision_obj.status == 'approved' %}status-ready{% else %}status-warn{% endif %}">
+            {{ decision_obj.get_status_display }}
+          </span>
+        {% endif %}
+      </div>
+      <div class="panel-body small">
+        {% if decision_obj and decision_obj.status == 'approved' %}
+          <dl class="row mb-2">
+            <dt class="col-sm-4 text-muted">Final Outcome</dt>
+            <dd class="col-sm-8 fw-semibold">{{ decision_obj.get_decision_display }}</dd>
+            <dt class="col-sm-4 text-muted">Mandatory Reason</dt>
+            <dd class="col-sm-8">{{ decision_obj.decision_reason }}</dd>
+            <dt class="col-sm-4 text-muted">Approved By</dt>
+            <dd class="col-sm-8">{{ decision_obj.approved_by.full_name }} ({{ decision_obj.approved_at|date:"Y-m-d H:i" }} UTC)</dd>
+            {% if decision_obj.overrides_panel %}
+              <dt class="col-sm-4 text-muted">Panel Note</dt>
+              <dd class="col-sm-8 text-warning-emphasis">Differs from one or more interviewer recommendations (originals preserved).</dd>
+            {% endif %}
+          </dl>
+          {% if decision_obj.revision_history %}
+            <div class="mt-2 pt-2 border-top">
+              <strong>Decision Revision History:</strong>
+              <ul class="mb-0 ps-3 mt-1">
+                {% for rev in decision_obj.revision_history %}
+                  <li>Prior {{ rev.previous_decision|title }} ({{ rev.revised_at|default:rev.updated_at|slice:":16" }}): {{ rev.previous_reason }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+        {% else %}
+          {% if decision_obj %}
+            <div class="alert alert-light border py-2 mb-3">
+              <strong>Current Proposal:</strong> {{ decision_obj.get_decision_display }} by {{ decision_obj.proposed_by.full_name|default:"HR" }} &mdash; "{{ decision_obj.decision_reason }}"
+            </div>
+          {% endif %}
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <div class="mb-2">
+              <label for="{{ decision_form.decision.id_for_label }}" class="form-label fw-medium mb-1">{{ decision_form.decision.label }}</label>
+              {{ decision_form.decision }}
+            </div>
+            <div class="mb-3">
+              <label for="{{ decision_form.decision_reason.id_for_label }}" class="form-label fw-medium mb-1">{{ decision_form.decision_reason.label }}</label>
+              {{ decision_form.decision_reason }}
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" name="form_type" value="propose_decision" class="btn btn-sm btn-outline-secondary">
+                Save Proposal (HR Review)
+              </button>
+              {% if membership.is_senior_hr %}
+                <button type="submit" name="form_type" value="approve_decision" class="btn btn-sm btn-navy">
+                  Approve Final Decision (Senior HR)
+                </button>
+              {% endif %}
+            </div>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- 5. Human-Verified Candidate Feedback Workflow -->
+    <section class="panel mb-3" aria-labelledby="dec-fb-heading">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="dec-fb-heading" class="panel-title">Candidate Feedback Verification</h2>
+        {% if feedback %}
+          <span class="status-pill {% if feedback.is_published %}status-ready{% elif feedback.workflow_status == 'approved' %}status-ready{% else %}status-warn{% endif %}">
+            {{ feedback.get_workflow_status_display }} (v{{ feedback.version_number }})
+          </span>
+        {% endif %}
+      </div>
+      <div class="panel-body small">
+        <p class="text-muted mb-2">
+          Workflow: AI/Manual Draft &rarr; Interviewer Review &rarr; HR Review &rarr; Senior HR Approval &rarr; Published Feedback.
+          Any edit after approval invalidates the approval and requires reapproval before publishing.
+        </p>
+
+        {% if ai_feedback_artifacts %}
+          <form method="post" class="d-flex gap-2 mb-3 pb-2 border-bottom align-items-center">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="import_ai_feedback">
+            <label for="aiFbSelect" class="visually-hidden">AI draft</label>
+            <select id="aiFbSelect" name="artifact_id" class="form-select form-select-sm">
+              {% for art in ai_feedback_artifacts %}
+                <option value="{{ art.pk }}">AI Draft ({{ art.generated_at|date:"Y-m-d H:i" }} &bull; {{ art.model_identifier }})</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">Load AI Draft</button>
+          </form>
+        {% endif %}
+
+        {% if feedback and feedback.return_reason %}
+          <div class="alert alert-warning py-2 mb-2">
+            <strong>Returned for Correction:</strong> {{ feedback.return_reason }}
+          </div>
+        {% endif %}
+
+        <form method="post" novalidate class="mb-3">
+          {% csrf_token %}
+          <input type="hidden" name="form_type" value="save_feedback">
+          {% for field in feedback_form %}
+            <div class="mb-2">
+              <label for="{{ field.id_for_label }}" class="form-label fw-medium mb-1">{{ field.label }}</label>
+              {{ field }}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Save Feedback Revision</button>
+        </form>
+
+        {% if feedback %}
+          <div class="pt-2 border-top d-flex flex-wrap gap-2 mb-2">
+            <a href="{% url 'interviews:hr_feedback_preview' application.pk %}" class="btn btn-sm btn-outline-secondary">Preview Candidate View</a>
+
+            <form method="post" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="form_type" value="feedback_hr_review">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Mark HR Reviewed</button>
+            </form>
+
+            {% if membership.is_senior_hr %}
+              <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="feedback_approve">
+                <button type="submit" class="btn btn-sm btn-navy">Approve Exact Version (Senior HR)</button>
+              </form>
+              {% if not feedback.is_published and feedback.is_exact_approved_version and decision_obj and decision_obj.status == 'approved' %}
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="form_type" value="feedback_publish">
+                  <button type="submit" class="btn btn-sm btn-navy">Publish Feedback to Candidate</button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </div>
+
+          <form method="post" class="d-flex gap-2 mt-2">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="feedback_return">
+            <label for="fbReturnReason" class="visually-hidden">Correction note</label>
+            <input id="fbReturnReason" type="text" name="return_reason" class="form-control form-control-sm" placeholder="Reason to return for correction...">
+            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Return for Correction</button>
+          </form>
+
+          <div class="text-muted mt-2">
+            {% if feedback.interviewer_reviewed_by %}Interviewer reviewed: {{ feedback.interviewer_reviewed_by.full_name }} ({{ feedback.interviewer_reviewed_at|date:"Y-m-d H:i" }} UTC). {% endif %}
+            {% if feedback.hr_reviewed_by %}HR reviewed: {{ feedback.hr_reviewed_by.full_name }} ({{ feedback.hr_reviewed_at|date:"Y-m-d H:i" }} UTC). {% endif %}
+            {% if feedback.approved_by %}Approved v{{ feedback.approved_version_number }} by {{ feedback.approved_by.full_name }} ({{ feedback.approved_at|date:"Y-m-d H:i" }} UTC). {% endif %}
+            {% if feedback.is_published %}Published {{ feedback.published_at|date:"Y-m-d H:i" }} UTC.{% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
