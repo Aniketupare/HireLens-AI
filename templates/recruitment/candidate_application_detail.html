@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}{{ application.job.title }} | Application | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">{{ application.job.title }}</h1>
+    <p class="page-subtitle mb-0">
+      {{ application.organization.name }} &bull; Current Status: <strong>{{ application.get_status_display }}</strong>
+    </p>
+  </div>
+  <a href="{% url 'recruitment:candidate_applications' %}" class="btn btn-sm btn-outline-secondary">All Applications</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <section class="panel mb-3" aria-labelledby="app-summary-heading">
+      <div class="panel-header">
+        <h2 id="app-summary-heading" class="panel-title">Application Summary</h2>
+      </div>
+      <div class="panel-body small">
+        <dl class="mb-3">
+          <dt class="text-muted">Applied On</dt>
+          <dd>{{ application.applied_at|date:"Y-m-d H:i" }} UTC</dd>
+          <dt class="text-muted">Status</dt>
+          <dd><span class="status-pill status-neutral">{{ application.get_status_display }}</span></dd>
+          <dt class="text-muted">Submitted Resume</dt>
+          <dd>
+            {% if application.resume_document %}
+              {{ application.resume_document.original_filename }} (v{{ application.resume_document.version_number }})
+              <div class="mt-1">
+                <a href="{% url 'recruitment:resume_preview' application.resume_document.pk %}" class="me-2">Preview</a>
+                <a href="{% url 'recruitment:resume_download' application.resume_document.pk %}">Download</a>
+              </div>
+            {% else %}
+              <span class="text-muted">None</span>
+            {% endif %}
+          </dd>
+          {% if application.cover_note %}
+            <dt class="text-muted">Your Note</dt>
+            <dd class="mb-0">{{ application.cover_note }}</dd>
+          {% endif %}
+        </dl>
+
+        {% if application.can_candidate_withdraw %}
+          <form method="post" action="{% url 'recruitment:candidate_application_withdraw' application.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-danger">Withdraw Application</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="panel" aria-labelledby="cand-timeline-heading">
+      <div class="panel-header">
+        <h2 id="cand-timeline-heading" class="panel-title">Application Timeline</h2>
+      </div>
+      <div class="panel-body">
+        {% if timeline %}
+          <ul class="list-unstyled mb-0">
+            {% for event in timeline %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between gap-2">
+                  <span class="small fw-semibold">{{ event.event_title }}</span>
+                  <span class="small text-muted">{{ event.created_at|date:"Y-m-d H:i" }}</span>
+                </div>
+                {% if event.new_status %}
+                  <div class="small text-muted">Status: {{ event.new_status }}</div>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="small text-muted mb-0">No timeline updates available yet.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

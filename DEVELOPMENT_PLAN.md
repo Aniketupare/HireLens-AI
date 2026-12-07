@@ -31,15 +31,15 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ---
 
-## Phase 3: Jobs, ATS, Resume Parsing & Candidate History
+## Phase 3: Jobs, ATS, Resume Parsing & Candidate History (Completed)
 
-- [ ] Implement `recruitment` app: `JobPosting` CRUD and published job board for candidates
-- [ ] Implement `CandidateProfile` (org-scoped) and `Application` lifecycle (including reapplications)
-- [ ] Implement single & bulk PDF/DOCX `ResumeDocument` upload and parsing (`PyMuPDF`, `python-docx`)
-- [ ] Implement deterministic skill matching & breakdown against job requirements
-- [ ] Implement candidate shortlisting, side-by-side comparison view, and `TalentPoolEntry`
-- [ ] Implement append-only `CandidateTimelineEvent` service and searchable candidate history view
-- [ ] Write unit and tenant-isolation tests for recruitment and reapplication history
+- [x] Implement `recruitment` app: `Job` CRUD, publish/close lifecycle, search/filters, and published job board for candidates
+- [x] Implement `CandidatePersonalProfile` and org-scoped `CandidateProfile` supporting registered and HR-imported candidates without cross-org merging
+- [x] Implement single & bulk (max 10 files, max 5 MB) PDF/DOCX `ResumeDocument` upload in protected storage with SHA-256 deduplication, deterministic parsing (`PyMuPDF`, `python-docx`), confirmation flags, and version history
+- [x] Implement `JobApplication` ATS (11 statuses, Phase 3 stage transitions), factual skill-overlap calculation, shortlisting, side-by-side comparison, and confidential `InternalNote`s
+- [x] Implement append-only immutable `CandidateTimelineEvent` service, paginated candidate detail history, and candidate-safe timeline filtering
+- [x] Update HR, Candidate, and Super Admin dashboards with real database counts and add dev-only `seed_demo` management command
+- [x] Run Django checks, MongoDB migrations, and full 28-test regression & integration suite (`hirelens_ai_test`)
 
 ---
 

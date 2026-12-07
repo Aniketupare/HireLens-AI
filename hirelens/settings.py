@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "django_mongodb_backend",
     "core.apps.CoreConfig",
     "accounts.apps.AccountsConfig",
+    "recruitment.apps.RecruitmentConfig",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -141,6 +142,14 @@ STATIC_ROOT = Path(os.getenv("STATIC_ROOT", str(BASE_DIR / "staticfiles")))
 MEDIA_URL = "/media/"
 _media_root = os.getenv("MEDIA_ROOT", "media")
 MEDIA_ROOT = Path(_media_root) if Path(_media_root).is_absolute() else BASE_DIR / _media_root
+
+# Protected storage outside MEDIA_ROOT/MEDIA_URL so private resumes are never publicly served
+_protected_root = os.getenv("PROTECTED_UPLOADS_ROOT", "protected_uploads")
+PROTECTED_UPLOADS_ROOT = (
+    Path(_protected_root)
+    if Path(_protected_root).is_absolute()
+    else BASE_DIR / _protected_root
+)
 
 STORAGES = {
     "default": {

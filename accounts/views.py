@@ -4,7 +4,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.mail import send_mail
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -455,7 +455,10 @@ def accept_invitation_view(request, token):
 
 @super_admin_required
 def super_admin_dashboard(request):
-    orgs = Organization.objects.select_related("created_by").order_by("-created_at")
+    orgs = Organization.objects.select_related("created_by").annotate(
+        job_count=Count("jobs", distinct=True),
+        application_count=Count("applications", distinct=True),
+    ).order_by("-created_at")
     query = request.GET.get("q", "").strip()
     if query:
         orgs = orgs.filter(

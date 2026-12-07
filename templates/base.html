@@ -87,6 +87,31 @@
                     <i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>HR Dashboard
                   </a>
                 </li>
+                <li>
+                  <a href="{% url 'recruitment:hr_job_list' %}" class="sidebar-link {% if 'hr_job' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-briefcase me-2" aria-hidden="true"></i>Jobs
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'recruitment:hr_applicant_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_applicant_list' %}active{% endif %}">
+                    <i class="bi bi-kanban me-2" aria-hidden="true"></i>Applicants (ATS)
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'recruitment:hr_candidate_list' %}" class="sidebar-link {% if 'hr_candidate_' in request.resolver_match.url_name and request.resolver_match.url_name != 'hr_candidate_compare' %}active{% endif %}">
+                    <i class="bi bi-people me-2" aria-hidden="true"></i>Candidates
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_bulk_resume_upload' %}active{% endif %}">
+                    <i class="bi bi-upload me-2" aria-hidden="true"></i>Bulk Resume Upload
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'recruitment:hr_candidate_compare' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_candidate_compare' %}active{% endif %}">
+                    <i class="bi bi-columns-gap me-2" aria-hidden="true"></i>Compare Candidates
+                  </a>
+                </li>
                 {% if is_senior_hr %}
                   <li>
                     <a href="{% url 'accounts:team_management' %}" class="sidebar-link {% if request.resolver_match.url_name == 'team_management' %}active{% endif %}">
@@ -109,6 +134,21 @@
                 <li>
                   <a href="{% url 'core:candidate_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'candidate_dashboard' %}active{% endif %}">
                     <i class="bi bi-person-badge me-2" aria-hidden="true"></i>Candidate Dashboard
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'recruitment:candidate_job_board' %}" class="sidebar-link {% if 'candidate_job' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-search me-2" aria-hidden="true"></i>Browse Jobs
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'recruitment:candidate_applications' %}" class="sidebar-link {% if 'candidate_application' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>My Applications
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'recruitment:candidate_profile_edit' %}" class="sidebar-link {% if request.resolver_match.url_name == 'candidate_profile_edit' %}active{% endif %}">
+                    <i class="bi bi-person-vcard me-2" aria-hidden="true"></i>Profile &amp; Resume
                   </a>
                 </li>
               {% endif %}

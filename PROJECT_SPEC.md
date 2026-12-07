@@ -76,10 +76,10 @@ HireLens AI/
    - `Organization` workspace model (`company_email`, `logo`, `slug`), `OrganizationMembership` (`senior_hr`, `hr`, `interviewer`), and single-use expiring `Invitation` workflow (with copyable invite links).
    - Super Admin workspace & platform user oversight (activate/deactivate organizations and accounts).
 3. **`recruitment`**:
-   - `JobPosting` CRUD, publish/pause/close lifecycle, required/preferred skills, interview round plan.
-   - `CandidateProfile` (org-scoped) and `Application` (job-specific, supporting multiple historical applications per candidate).
-   - Single and bulk PDF/DOCX `ResumeDocument` upload, text extraction via PyMuPDF/python-docx, skill matching against job requirements, and version history.
-   - Shortlisting, side-by-side candidate comparison, searchable `TalentPoolEntry`, and `CandidateTimelineEvent` audit history.
+   - `Job` CRUD (`draft`, `published`, `closed`), search/filter, applicant counts, and published job board for candidates.
+   - `CandidatePersonalProfile` (self-managed registered candidate profile) and org-scoped `CandidateProfile` (supporting both registered candidates and HR-imported candidates without auto-creating logins or merging across organizations).
+   - Single and bulk (max 10 files, max 5 MB) PDF/DOCX `ResumeDocument` upload in protected non-public storage (`PROTECTED_UPLOADS_ROOT`), SHA-256 duplicate fingerprinting, deterministic parsing via `PyMuPDF` and `python-docx`, explicit confirmation flags for unextracted fields, and version history.
+   - `JobApplication` ATS tracking (11 statuses implemented; Phase 3 transitions active), deterministic skill-overlap calculation, shortlisting, side-by-side factual candidate comparison, confidential `InternalNote`s, and append-only immutable `CandidateTimelineEvent` audit history.
 4. **`github_analyzer`**:
    - Public GitHub profile/repository fetcher via GitHub REST API.
    - Language breakdown, commit recency/frequency metrics, repository documentation checks.

@@ -58,6 +58,8 @@
             <th scope="col">Slug</th>
             <th scope="col">Company Email</th>
             <th scope="col">Owner</th>
+            <th scope="col">Jobs</th>
+            <th scope="col">Applications</th>
             <th scope="col">Status</th>
             <th scope="col" class="pe-3 text-end">Action</th>
           </tr>
@@ -69,6 +71,8 @@
               <td><code>{{ org.slug }}</code></td>
               <td>{{ org.company_email }}</td>
               <td class="small">{{ org.created_by.email }}</td>
+              <td>{{ org.job_count }}</td>
+              <td>{{ org.application_count }}</td>
               <td>
                 {% if org.is_active %}
                   <span class="status-pill status-ready">Active</span>
@@ -87,7 +91,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="6" class="text-center text-muted py-4">No organizations have registered yet.</td>
+              <td colspan="8" class="text-center text-muted py-4">No organizations have registered yet.</td>
             </tr>
           {% endfor %}
         </tbody>

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile &amp; Resume | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h1 class="page-title">Candidate Profile &amp; Resume</h1>
+  <p class="page-subtitle mb-0">
+    Profile completion: <strong>{{ personal_profile.completion_percentage }}%</strong>
+  </p>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <section class="panel" aria-labelledby="cand-profile-heading">
+      <div class="panel-header">
+        <h2 id="cand-profile-heading" class="panel-title">Profile Details</h2>
+      </div>
+      <div class="panel-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="form_type" value="profile">
+          {% for field in profile_form %}
+            <div class="mb-3">
+              <label for="{{ field.id_for_label }}" class="form-label small fw-medium">{{ field.label }}</label>
+              {{ field }}
+              {% for error in field.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-sm btn-navy">Save Profile</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-5">
+    <section class="panel mb-3" aria-labelledby="cand-resume-upload-heading">
+      <div class="panel-header">
+        <h2 id="cand-resume-upload-heading" class="panel-title">Upload / Replace Resume</h2>
+      </div>
+      <div class="panel-body">
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="hidden" name="form_type" value="resume">
+          <div class="mb-3">
+            <label for="{{ resume_form.file.id_for_label }}" class="form-label small fw-medium">{{ resume_form.file.label }}</label>
+            {{ resume_form.file }}
+          </div>
+          <button type="submit" class="btn btn-sm btn-navy">Upload Resume</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="cand-resume-history-heading">
+      <div class="panel-header">
+        <h2 id="cand-resume-history-heading" class="panel-title">Saved Resume Versions</h2>
+      </div>
+      <div class="panel-body p-0">
+        {% if resumes %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Your saved resume versions</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Version</th>
+                  <th scope="col">File</th>
+                  <th scope="col" class="pe-3 text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in resumes %}
+                  <tr>
+                    <td class="ps-3 small">
+                      v{{ r.version_number }}
+                      {% if r.is_current %}<span class="status-pill status-ready ms-1">Current</span>{% endif %}
+                    </td>
+                    <td class="small">{{ r.original_filename }}</td>
+                    <td class="pe-3 text-end text-nowrap">
+                      <a href="{% url 'recruitment:resume_preview' r.pk %}" class="small me-2">Preview</a>
+                      <a href="{% url 'recruitment:resume_download' r.pk %}" class="small">Download</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-3 small text-muted">No personal resume uploaded yet.</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

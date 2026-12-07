@@ -70,6 +70,11 @@ python manage.py runserver
 ```powershell
 # Run automated tests against the separate MONGODB_TEST_DB_NAME database
 python manage.py test
+
+# Optional (development only): seed fictional demo organizations, users, jobs, and applications
+python manage.py seed_demo
+# Or specify a password explicitly:
+python manage.py seed_demo --password "YourDemoPassword123!"
 ```
 
 - **Password reset testing:** When `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` (default in `.env.example`), password reset emails and invitation notices print directly to the `runserver` terminal.

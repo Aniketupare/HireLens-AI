@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Compare Candidates | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h1 class="page-title">Candidate Comparison</h1>
+  <p class="page-subtitle mb-0">Side-by-side factual comparison of job-relevant skills, experience, and project evidence.</p>
+</div>
+
+<section class="panel p-3 mb-3" aria-labelledby="select-compare-heading">
+  <h2 id="select-compare-heading" class="h6 mb-2">Select up to 4 applications to compare</h2>
+  <form method="get">
+    <div class="row g-2 mb-2">
+      {% for app in available_apps %}
+        <div class="col-md-6 col-lg-4">
+          <div class="form-check small">
+            <input
+              id="cmp-{{ app.pk }}"
+              type="checkbox"
+              name="app"
+              value="{{ app.pk }}"
+              class="form-check-input"
+              {% if app.pk|stringformat:"s" in selected_id_strs %}checked{% endif %}
+            >
+            <label for="cmp-{{ app.pk }}" class="form-check-label">
+              {{ app.candidate_profile.full_name }} &mdash; {{ app.job.title }}
+            </label>
+          </div>
+        </div>
+      {% empty %}
+        <p class="small text-muted mb-0">No applications available to compare yet.</p>
+      {% endfor %}
+    </div>
+    {% if available_apps %}
+      <button type="submit" class="btn btn-sm btn-navy">Compare Selected</button>
+    {% endif %}
+  </form>
+</section>
+
+{% if selected_apps %}
+  <section class="panel" aria-labelledby="compare-table-heading">
+    <div class="panel-header">
+      <h2 id="compare-table-heading" class="panel-title">Factual Comparison</h2>
+    </div>
+    <div class="panel-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered align-top mb-0">
+          <caption class="visually-hidden">Side-by-side candidate comparison</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">Attribute</th>
+              {% for app in selected_apps %}
+                <th scope="col">
+                  <a href="{% url 'recruitment:hr_candidate_detail' app.candidate_profile.pk %}">
+                    {{ app.candidate_profile.full_name }}
+                  </a>
+                  <div class="small fw-normal text-muted">{{ app.job.title }}</div>
+                </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" class="ps-3 small">Stage</th>
+              {% for app in selected_apps %}
+                <td class="small">{{ app.get_status_display }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row" class="ps-3 small">Listed Skill Overlap</th>
+              {% for app in selected_apps %}
+                <td class="small">
+                  {{ app.skill_match_percent|floatformat:0 }}%
+                  ({{ app.matched_skills|length }}/{{ app.job.required_skills|length }})
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row" class="ps-3 small">Technical Skills</th>
+              {% for app in selected_apps %}
+                <td class="small">{{ app.candidate_profile.technical_skills|join:", "|default:"None listed" }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row" class="ps-3 small">Experience Entries</th>
+              {% for app in selected_apps %}
+                <td class="small">
+                  {% if app.candidate_profile.experience %}
+                    <ul class="mb-0 ps-3">{% for e in app.candidate_profile.experience|slice:":4" %}<li>{{ e }}</li>{% endfor %}</ul>
+                  {% else %}
+                    <span class="text-muted">None listed</span>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row" class="ps-3 small">Projects</th>
+              {% for app in selected_apps %}
+                <td class="small">
+                  {% if app.candidate_profile.projects %}
+                    <ul class="mb-0 ps-3">{% for p in app.candidate_profile.projects|slice:":4" %}<li>{{ p }}</li>{% endfor %}</ul>
+                  {% else %}
+                    <span class="text-muted">None listed</span>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <th scope="row" class="ps-3 small">Links</th>
+              {% for app in selected_apps %}
+                <td class="small">
+                  {% if app.candidate_profile.github_url %}<div>GitHub: {{ app.candidate_profile.github_url }}</div>{% endif %}
+                  {% if app.candidate_profile.linkedin_url %}<div>LinkedIn: {{ app.candidate_profile.linkedin_url }}</div>{% endif %}
+                  {% if not app.candidate_profile.github_url and not app.candidate_profile.linkedin_url %}<span class="text-muted">None listed</span>{% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

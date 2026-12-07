@@ -1,0 +1,520 @@
+import uuid
+from pathlib import Path
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.files.storage import FileSystemStorage
+from django.db import models
+from django.utils import timezone
+from django_mongodb_backend.fields import ArrayField
+
+from accounts.models import Organization, UserManager
+
+
+def get_protected_storage():
+    """Return non-public storage for private resumes outside MEDIA_ROOT."""
+    return FileSystemStorage(location=settings.PROTECTED_UPLOADS_ROOT)
+
+
+def resume_upload_path(instance, filename):
+    """Generate a collision-free, non-executable storage path for uploaded resumes."""
+    ext = Path(filename).suffix.lower()
+    if ext not in {".pdf", ".docx"}:
+        ext = ".bin"
+    scope = str(instance.organization_id) if instance.organization_id else f"user_{instance.uploaded_by_id or 'anon'}"
+    return f"resumes/{scope}/{uuid.uuid4().hex}{ext}"
+
+
+class Job(models.Model):
+    """Organization-scoped job posting."""
+
+    class EmploymentType(models.TextChoices):
+        FULL_TIME = "full_time", "Full-time"
+        PART_TIME = "part_time", "Part-time"
+        CONTRACT = "contract", "Contract"
+        INTERNSHIP = "internship", "Internship"
+
+    class WorkMode(models.TextChoices):
+        REMOTE = "remote", "Remote"
+        HYBRID = "hybrid", "Hybrid"
+        ONSITE = "onsite", "Onsite"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+        CLOSED = "closed", "Closed"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="jobs",
+    )
+    title = models.CharField(max_length=180)
+    department = models.CharField(max_length=100)
+    employment_type = models.CharField(
+        max_length=20,
+        choices=EmploymentType.choices,
+        default=EmploymentType.FULL_TIME,
+    )
+    work_mode = models.CharField(
+        max_length=20,
+        choices=WorkMode.choices,
+        default=WorkMode.ONSITE,
+    )
+    location = models.CharField(max_length=120)
+    description = models.TextField()
+    responsibilities = models.TextField()
+    required_skills = ArrayField(models.CharField(max_length=80), default=list, blank=True)
+    preferred_skills = ArrayField(models.CharField(max_length=80), default=list, blank=True)
+    min_experience_years = models.PositiveSmallIntegerField(default=0)
+    education_requirements = models.CharField(max_length=200, blank=True)
+    salary_range = models.CharField(max_length=100, blank=True)
+    vacancies = models.PositiveSmallIntegerField(default=1)
+    application_deadline = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_jobs",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "status", "created_at"]),
+            models.Index(fields=["status", "published_at"]),
+        ]
+
+    @property
+    def is_deadline_passed(self) -> bool:
+        if not self.application_deadline:
+            return False
+        return timezone.localdate() > self.application_deadline
+
+    def accepts_applications(self) -> bool:
+        return (
+            self.status == self.Status.PUBLISHED
+            and self.organization.is_active
+            and not self.is_deadline_passed
+        )
+
+    def publish(self):
+        self.status = self.Status.PUBLISHED
+        if not self.published_at:
+            self.published_at = timezone.now()
+        self.closed_at = None
+
+    def close(self):
+        self.status = self.Status.CLOSED
+        self.closed_at = timezone.now()
+
+    def __str__(self):
+        return f"{self.title} ({self.organization.name})"
+
+
+class CandidatePersonalProfile(models.Model):
+    """Self-managed profile for registered candidate users prior to/across applications."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="candidate_personal_profile",
+    )
+    location = models.CharField(max_length=120, blank=True)
+    professional_summary = models.TextField(blank=True)
+    education = models.JSONField(default=list, blank=True)
+    experience = models.JSONField(default=list, blank=True)
+    technical_skills = ArrayField(models.CharField(max_length=80), default=list, blank=True)
+    projects = models.JSONField(default=list, blank=True)
+    github_url = models.URLField(blank=True)
+    linkedin_url = models.URLField(blank=True)
+    portfolio_url = models.URLField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def completion_percentage(self) -> int:
+        checks = [
+            bool(self.user.full_name),
+            bool(self.user.phone),
+            bool(self.location),
+            bool(self.professional_summary),
+            bool(self.technical_skills),
+            bool(self.experience),
+            bool(self.education),
+            bool(self.projects or self.github_url or self.linkedin_url or self.portfolio_url),
+        ]
+        return int(round((sum(checks) / len(checks)) * 100))
+
+    def __str__(self):
+        return f"Personal Profile: {self.user.email}"
+
+
+class CandidateProfile(models.Model):
+    """Organization-scoped candidate record; never merged across organizations."""
+
+    class Source(models.TextChoices):
+        CANDIDATE_PORTAL = "candidate_portal", "Candidate Portal"
+        HR_IMPORT = "hr_import", "HR Bulk/Resume Import"
+        HR_MANUAL = "hr_manual", "HR Manual Entry"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="candidate_profiles",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="org_candidate_profiles",
+    )
+    full_name = models.CharField(max_length=150)
+    email = models.EmailField(max_length=254, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    location = models.CharField(max_length=120, blank=True)
+    professional_summary = models.TextField(blank=True)
+    education = models.JSONField(default=list, blank=True)
+    experience = models.JSONField(default=list, blank=True)
+    technical_skills = ArrayField(models.CharField(max_length=80), default=list, blank=True)
+    projects = models.JSONField(default=list, blank=True)
+    github_url = models.URLField(blank=True)
+    linkedin_url = models.URLField(blank=True)
+    portfolio_url = models.URLField(blank=True)
+    source = models.CharField(
+        max_length=30,
+        choices=Source.choices,
+        default=Source.CANDIDATE_PORTAL,
+    )
+    needs_manual_confirmation = models.BooleanField(default=False)
+    fields_requiring_confirmation = ArrayField(
+        models.CharField(max_length=64), default=list, blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["organization", "email"]),
+            models.Index(fields=["organization", "updated_at"]),
+            models.Index(fields=["organization", "user"]),
+        ]
+
+    def clean(self):
+        super().clean()
+        normalized = UserManager.normalize_email(self.email)
+        self.email = normalized
+        if normalized and self.organization_id:
+            exists = (
+                CandidateProfile.objects.filter(
+                    organization=self.organization, email=normalized
+                )
+                .exclude(pk=self.pk)
+                .exists()
+            )
+            if exists:
+                raise ValidationError(
+                    "A candidate profile with this email already exists in your organization."
+                )
+
+    def save(self, *args, **kwargs):
+        self.email = UserManager.normalize_email(self.email)
+        self.full_name = (self.full_name or "").strip()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.full_name or 'Unconfirmed Candidate'} ({self.organization.name})"
+
+
+class ResumeDocument(models.Model):
+    """Versioned resume file stored in protected storage with extracted text & metadata."""
+
+    class FileType(models.TextChoices):
+        PDF = "pdf", "PDF"
+        DOCX = "docx", "DOCX"
+
+    class ProcessingStatus(models.TextChoices):
+        PROCESSED = "processed", "Processed"
+        NEEDS_REVIEW = "needs_review", "Processed (Needs Confirmation)"
+        FAILED = "failed", "Failed"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="resumes",
+    )
+    candidate_profile = models.ForeignKey(
+        CandidateProfile,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="resumes",
+    )
+    personal_profile = models.ForeignKey(
+        CandidatePersonalProfile,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="resumes",
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="uploaded_resumes",
+    )
+    version_number = models.PositiveIntegerField(default=1)
+    is_current = models.BooleanField(default=True)
+    file = models.FileField(storage=get_protected_storage, upload_to=resume_upload_path)
+    original_filename = models.CharField(max_length=255)
+    file_type = models.CharField(max_length=10, choices=FileType.choices)
+    file_size_bytes = models.PositiveIntegerField(default=0)
+    file_hash = models.CharField(max_length=64, db_index=True)
+    extracted_text = models.TextField(blank=True)
+    parsed_data = models.JSONField(default=dict, blank=True)
+    fields_requiring_confirmation = ArrayField(
+        models.CharField(max_length=64), default=list, blank=True
+    )
+    processing_status = models.CharField(
+        max_length=20,
+        choices=ProcessingStatus.choices,
+        default=ProcessingStatus.PROCESSED,
+    )
+    processing_error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-version_number", "-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "candidate_profile", "version_number"]),
+            models.Index(fields=["organization", "file_hash"]),
+            models.Index(fields=["personal_profile", "version_number"]),
+        ]
+
+    def __str__(self):
+        return f"{self.original_filename} (v{self.version_number})"
+
+
+class JobApplication(models.Model):
+    """ATS application linking a Job and an organization-scoped CandidateProfile."""
+
+    class Status(models.TextChoices):
+        APPLIED = "applied", "Applied"
+        UNDER_REVIEW = "under_review", "Under Review"
+        SHORTLISTED = "shortlisted", "Shortlisted"
+        INTERVIEW_SCHEDULED = "interview_scheduled", "Interview Scheduled"
+        INTERVIEW_COMPLETED = "interview_completed", "Interview Completed"
+        DECISION_PENDING = "decision_pending", "Decision Pending"
+        SELECTED = "selected", "Selected"
+        REJECTED = "rejected", "Rejected"
+        OFFERED = "offered", "Offered"
+        HIRED = "hired", "Hired"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    # Transitions permitted in Phase 3 (interview/decision/offer stages unlock in Phases 5, 7, 8)
+    PHASE3_HR_TRANSITIONS = {
+        Status.APPLIED: {Status.UNDER_REVIEW, Status.SHORTLISTED, Status.REJECTED},
+        Status.UNDER_REVIEW: {Status.APPLIED, Status.SHORTLISTED, Status.REJECTED},
+        Status.SHORTLISTED: {Status.UNDER_REVIEW, Status.REJECTED},
+    }
+
+    PHASE3_CANDIDATE_WITHDRAWABLE = {
+        Status.APPLIED,
+        Status.UNDER_REVIEW,
+        Status.SHORTLISTED,
+        Status.INTERVIEW_SCHEDULED,
+        Status.INTERVIEW_COMPLETED,
+        Status.DECISION_PENDING,
+    }
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="applications",
+    )
+    job = models.ForeignKey(
+        Job,
+        on_delete=models.CASCADE,
+        related_name="applications",
+    )
+    candidate_profile = models.ForeignKey(
+        CandidateProfile,
+        on_delete=models.CASCADE,
+        related_name="applications",
+    )
+    resume_document = models.ForeignKey(
+        ResumeDocument,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="applications",
+    )
+    status = models.CharField(
+        max_length=30,
+        choices=Status.choices,
+        default=Status.APPLIED,
+    )
+    cover_note = models.TextField(blank=True)
+    matched_skills = ArrayField(models.CharField(max_length=80), default=list, blank=True)
+    missing_required_skills = ArrayField(
+        models.CharField(max_length=80), default=list, blank=True
+    )
+    skill_match_percent = models.FloatField(default=0.0)
+    is_shortlisted = models.BooleanField(default=False)
+    applied_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-applied_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["job", "candidate_profile"],
+                name="unique_job_candidate_application",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["organization", "status", "applied_at"]),
+            models.Index(fields=["organization", "job", "status"]),
+            models.Index(fields=["organization", "candidate_profile", "applied_at"]),
+        ]
+
+    def can_hr_transition_to(self, new_status: str) -> bool:
+        return new_status in self.PHASE3_HR_TRANSITIONS.get(self.status, set())
+
+    def can_candidate_withdraw(self) -> bool:
+        return self.status in self.PHASE3_CANDIDATE_WITHDRAWABLE
+
+    def __str__(self):
+        return f"{self.candidate_profile.full_name} -> {self.job.title} ({self.status})"
+
+
+class InternalNote(models.Model):
+    """Confidential HR / Senior HR internal notes; never exposed to candidates."""
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="internal_notes",
+    )
+    candidate_profile = models.ForeignKey(
+        CandidateProfile,
+        on_delete=models.CASCADE,
+        related_name="internal_notes",
+    )
+    application = models.ForeignKey(
+        JobApplication,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="internal_notes",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="authored_internal_notes",
+    )
+    author_name = models.CharField(max_length=150)
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "candidate_profile", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"Note on {self.candidate_profile.full_name} by {self.author_name}"
+
+
+class CandidateTimelineEvent(models.Model):
+    """Immutable, append-only candidate recruitment history timeline."""
+
+    class EventType(models.TextChoices):
+        # Phase 3 events
+        CANDIDATE_IMPORTED = "candidate_imported", "Candidate Imported"
+        CANDIDATE_APPLIED = "candidate_applied", "Candidate Applied"
+        RESUME_UPLOADED = "resume_uploaded", "Resume Uploaded"
+        RESUME_UPDATED = "resume_updated", "Resume Updated"
+        APPLICATION_REVIEWED = "application_reviewed", "Application Reviewed"
+        CANDIDATE_SHORTLISTED = "candidate_shortlisted", "Candidate Shortlisted"
+        APPLICATION_STATUS_CHANGED = "application_status_changed", "Application Status Changed"
+        INTERNAL_NOTE_ADDED = "internal_note_added", "Internal Note Added"
+        # Reserved future-phase event types (Phases 4-8)
+        GITHUB_ANALYZED = "github_analyzed", "GitHub Analyzed"
+        INTERVIEW_SCHEDULED = "interview_scheduled", "Interview Scheduled"
+        INTERVIEW_ROUND_COMPLETED = "interview_round_completed", "Interview Round Completed"
+        EVALUATION_SUBMITTED = "evaluation_submitted", "Evaluation Submitted"
+        RECOMMENDATION_SUBMITTED = "recommendation_submitted", "Recommendation Submitted"
+        CLARIFICATION_REQUESTED = "clarification_requested", "Clarification Requested"
+        AI_FEEDBACK_DRAFTED = "ai_feedback_drafted", "AI Feedback Drafted"
+        FEEDBACK_APPROVED = "feedback_approved", "Feedback Approved"
+        FINAL_DECISION_MADE = "final_decision_made", "Final Decision Made"
+        OFFER_ISSUED = "offer_issued", "Offer Issued"
+        ONBOARDING_UPDATED = "onboarding_updated", "Onboarding Updated"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="timeline_events",
+    )
+    candidate_profile = models.ForeignKey(
+        CandidateProfile,
+        on_delete=models.CASCADE,
+        related_name="timeline_events",
+    )
+    application = models.ForeignKey(
+        JobApplication,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="timeline_events",
+    )
+    event_type = models.CharField(max_length=64, choices=EventType.choices)
+    event_title = models.CharField(max_length=200)
+    event_description = models.TextField(blank=True)
+    details = models.JSONField(default=dict, blank=True)
+    previous_status = models.CharField(max_length=32, blank=True)
+    new_status = models.CharField(max_length=32, blank=True)
+    responsible_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="timeline_events",
+    )
+    responsible_user_name = models.CharField(max_length=150, blank=True)
+    is_candidate_visible = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "candidate_profile", "created_at"]),
+            models.Index(fields=["organization", "event_type", "created_at"]),
+            models.Index(fields=["application", "is_candidate_visible", "created_at"]),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "CandidateTimelineEvent records are immutable and cannot be modified."
+            )
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.event_title} ({self.created_at})"

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Job Postings | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Job Postings</h1>
+    <p class="page-subtitle mb-0">Create, publish, and manage open roles for {{ active_org.name }}.</p>
+  </div>
+  <a href="{% url 'recruitment:hr_job_create' %}" class="btn btn-sm btn-navy">Create Job</a>
+</div>
+
+<search class="panel p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label for="jobSearchQ" class="form-label small mb-1">Search</label>
+      <input id="jobSearchQ" type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Title, department, or location">
+    </div>
+    <div class="col-md-3">
+      <label for="jobStatusFilter" class="form-label small mb-1">Status</label>
+      <select id="jobStatusFilter" name="status" class="form-select form-select-sm">
+        <option value="">All statuses</option>
+        {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label for="jobModeFilter" class="form-label small mb-1">Work mode</label>
+      <select id="jobModeFilter" name="work_mode" class="form-select form-select-sm">
+        <option value="">All modes</option>
+        {% for val, label in work_mode_choices %}
+          <option value="{{ val }}" {% if work_mode_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      <a href="{% url 'recruitment:hr_job_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</search>
+
+<section class="panel" aria-labelledby="jobs-table-heading">
+  <div class="panel-header">
+    <h2 id="jobs-table-heading" class="panel-title">Organization Jobs</h2>
+  </div>
+  <div class="panel-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <caption class="visually-hidden">Job postings in {{ active_org.name }}</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="ps-3">Title</th>
+            <th scope="col">Department</th>
+            <th scope="col">Mode / Location</th>
+            <th scope="col">Vacancies</th>
+            <th scope="col">Applicants</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="pe-3 text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for job in page_obj %}
+            <tr>
+              <td class="ps-3">
+                <div class="fw-medium">{{ job.title }}</div>
+                <div class="small text-muted">{{ job.get_employment_type_display }}</div>
+              </td>
+              <td class="small">{{ job.department }}</td>
+              <td class="small">{{ job.get_work_mode_display }} &bull; {{ job.location }}</td>
+              <td>{{ job.vacancies }}</td>
+              <td>
+                <a href="{% url 'recruitment:hr_job_applicants' job.pk %}" class="small fw-medium">
+                  {{ job.applicant_count }} applicant{{ job.applicant_count|pluralize }}
+                </a>
+              </td>
+              <td>
+                {% if job.status == 'published' %}
+                  <span class="status-pill status-ready">Published</span>
+                {% elif job.status == 'closed' %}
+                  <span class="status-pill status-danger">Closed</span>
+                {% else %}
+                  <span class="status-pill status-neutral">Draft</span>
+                {% endif %}
+              </td>
+              <td class="pe-3 text-end text-nowrap">
+                <a href="{% url 'recruitment:hr_job_edit' job.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                {% if job.status != 'published' %}
+                  <form method="post" action="{% url 'recruitment:hr_job_publish' job.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-navy">Publish</button>
+                  </form>
+                {% endif %}
+                {% if job.status != 'closed' %}
+                  <form method="post" action="{% url 'recruitment:hr_job_close' job.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Close</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">No job postings match the current filters.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{% if page_obj.has_other_pages %}
+  <nav aria-label="Jobs pagination" class="mt-3">
+    <ul class="pagination pagination-sm mb-0">
+      {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&status={{ status_filter|urlencode }}&work_mode={{ work_mode_filter|urlencode }}">Previous</a></li>
+      {% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&status={{ status_filter|urlencode }}&work_mode={{ work_mode_filter|urlencode }}">Next</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+
+{% block title %}{{ candidate.full_name }} | Candidate Profile | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">{{ candidate.full_name }}</h1>
+    <p class="page-subtitle mb-0">
+      {{ candidate.email|default:"Email needs confirmation" }}
+      {% if candidate.phone %} &bull; {{ candidate.phone }}{% endif %}
+      {% if candidate.location %} &bull; {{ candidate.location }}{% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'recruitment:hr_candidate_edit' candidate.pk %}" class="btn btn-sm btn-navy">Edit / Confirm Details</a>
+    <a href="{% url 'recruitment:hr_candidate_list' %}" class="btn btn-sm btn-outline-secondary">All Candidates</a>
+  </div>
+</div>
+
+{% if candidate.needs_manual_confirmation %}
+  <div class="alert alert-warning py-2 small mb-3" role="status">
+    Some extracted resume fields require manual HR confirmation:
+    <strong>{{ candidate.fields_requiring_confirmation|join:", " }}</strong>.
+    <a href="{% url 'recruitment:hr_candidate_edit' candidate.pk %}" class="alert-link ms-1">Review and confirm</a>.
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <!-- 1. Overview -->
+    <section class="panel mb-3" aria-labelledby="section-overview">
+      <div class="panel-header">
+        <h2 id="section-overview" class="panel-title">Overview</h2>
+      </div>
+      <div class="panel-body">
+        <dl class="row small mb-2">
+          <dt class="col-sm-3 text-muted">Source</dt>
+          <dd class="col-sm-9">{{ candidate.get_source_display }}</dd>
+          <dt class="col-sm-3 text-muted">Summary</dt>
+          <dd class="col-sm-9">{{ candidate.professional_summary|default:"No summary provided." }}</dd>
+          <dt class="col-sm-3 text-muted">GitHub</dt>
+          <dd class="col-sm-9">
+            {% if candidate.github_url %}<a href="{{ candidate.github_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.github_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
+          </dd>
+          <dt class="col-sm-3 text-muted">LinkedIn</dt>
+          <dd class="col-sm-9">
+            {% if candidate.linkedin_url %}<a href="{{ candidate.linkedin_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.linkedin_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
+          </dd>
+          <dt class="col-sm-3 text-muted">Portfolio</dt>
+          <dd class="col-sm-9">
+            {% if candidate.portfolio_url %}<a href="{{ candidate.portfolio_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.portfolio_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
+          </dd>
+        </dl>
+
+        {% if candidate.experience %}
+          <h3 class="h6 mt-3 mb-1">Experience</h3>
+          <ul class="small mb-2">
+            {% for item in candidate.experience %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        {% if candidate.education %}
+          <h3 class="h6 mt-3 mb-1">Education</h3>
+          <ul class="small mb-2">
+            {% for item in candidate.education %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        {% if candidate.projects %}
+          <h3 class="h6 mt-3 mb-1">Projects</h3>
+          <ul class="small mb-0">
+            {% for item in candidate.projects %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- 2. Skills -->
+    <section class="panel mb-3" aria-labelledby="section-skills">
+      <div class="panel-header">
+        <h2 id="section-skills" class="panel-title">Skills</h2>
+      </div>
+      <div class="panel-body">
+        {% if candidate.technical_skills %}
+          <div class="d-flex flex-wrap gap-1">
+            {% for skill in candidate.technical_skills %}
+              <span class="status-pill status-neutral">{{ skill }}</span>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No skills extracted or entered yet.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- 3. Applications -->
+    <section class="panel mb-3" aria-labelledby="section-applications">
+      <div class="panel-header">
+        <h2 id="section-applications" class="panel-title">Applications ({{ applications|length }})</h2>
+      </div>
+      <div class="panel-body p-0">
+        {% if applications %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Candidate applications in {{ active_org.name }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Job</th>
+                  <th scope="col">Skill Overlap</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="pe-3">Update Stage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for app in applications %}
+                  <tr>
+                    <td class="ps-3">
+                      <div class="fw-medium">{{ app.job.title }}</div>
+                      <div class="small text-muted">Applied {{ app.applied_at|date:"Y-m-d" }}</div>
+                    </td>
+                    <td class="small">
+                      {{ app.skill_match_percent|floatformat:0 }}%
+                      {% if app.missing_required_skills %}
+                        <div class="text-muted">Missing: {{ app.missing_required_skills|join:", " }}</div>
+                      {% endif %}
+                    </td>
+                    <td><span class="status-pill status-neutral">{{ app.get_status_display }}</span></td>
+                    <td class="pe-3">
+                      {% if app.status_form.fields.status.choices %}
+                        <form method="post" action="{% url 'recruitment:hr_application_status_update' app.pk %}" class="d-flex flex-wrap gap-1 align-items-center">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          {{ app.status_form.status }}
+                          {{ app.status_form.note }}
+                          <button type="submit" class="btn btn-sm btn-navy">Save</button>
+                        </form>
+                      {% else %}
+                        <span class="small text-muted">No Phase 3 transitions</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-3 small text-muted">No job applications linked to this candidate yet.</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- 4. Resume Versions -->
+    <section class="panel mb-3" aria-labelledby="section-resume">
+      <div class="panel-header">
+        <h2 id="section-resume" class="panel-title">Resume Versions ({{ resumes|length }})</h2>
+      </div>
+      <div class="panel-body">
+        <form method="post" action="{% url 'recruitment:hr_candidate_upload_resume' candidate.pk %}" enctype="multipart/form-data" class="mb-3 pb-3 border-bottom">
+          {% csrf_token %}
+          <div class="row g-2 align-items-end">
+            <div class="col-md-8">
+              <label for="{{ resume_upload_form.file.id_for_label }}" class="form-label small fw-medium mb-1">
+                Upload replacement resume version
+              </label>
+              {{ resume_upload_form.file }}
+            </div>
+            <div class="col-md-4">
+              <button type="submit" class="btn btn-sm btn-navy">Upload New Version</button>
+            </div>
+          </div>
+        </form>
+
+        {% if resumes %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Resume version history</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Version</th>
+                  <th scope="col">Filename</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Uploaded</th>
+                  <th scope="col" class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in resumes %}
+                  <tr>
+                    <td class="small fw-medium">
+                      v{{ r.version_number }}{% if r.is_current %} <span class="status-pill status-ready ms-1">Current</span>{% endif %}
+                    </td>
+                    <td class="small">{{ r.original_filename }}</td>
+                    <td class="small">{{ r.get_processing_status_display }}</td>
+                    <td class="small text-muted">{{ r.created_at|date:"Y-m-d H:i" }}</td>
+                    <td class="text-end text-nowrap">
+                      <a href="{% url 'recruitment:resume_preview' r.pk %}" class="btn btn-sm btn-outline-secondary">Preview</a>
+                      <a href="{% url 'recruitment:resume_download' r.pk %}" class="btn btn-sm btn-outline-secondary">Download</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No resume documents stored yet.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-5">
+    <!-- 5. Recruitment History -->
+    <section class="panel mb-3" aria-labelledby="section-history">
+      <div class="panel-header d-flex align-items-center justify-content-between">
+        <h2 id="section-history" class="panel-title">Recruitment History</h2>
+        <span class="small text-muted">{{ timeline_page.paginator.count }} event{{ timeline_page.paginator.count|pluralize }}</span>
+      </div>
+      <div class="panel-body">
+        <form method="get" class="d-flex gap-2 mb-3">
+          <label for="historyEventFilter" class="visually-hidden">Filter timeline by event type</label>
+          <select id="historyEventFilter" name="event_type" class="form-select form-select-sm">
+            <option value="">All event types</option>
+            {% for val, label in event_type_choices %}
+              <option value="{{ val }}" {% if event_type_filter == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+        </form>
+
+        {% if timeline_page %}
+          <ul class="list-unstyled mb-0">
+            {% for event in timeline_page %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between gap-2">
+                  <span class="small fw-semibold">{{ event.event_title }}</span>
+                  <span class="small text-muted">{{ event.created_at|date:"Y-m-d H:i" }}</span>
+                </div>
+                {% if event.event_description %}
+                  <div class="small text-body-secondary">{{ event.event_description }}</div>
+                {% endif %}
+                <div class="small text-muted mt-1">
+                  {% if event.previous_status or event.new_status %}
+                    Stage: {{ event.previous_status|default:"-" }} &rarr; {{ event.new_status|default:"-" }} &bull;
+                  {% endif %}
+                  By: {{ event.responsible_user_name|default:"System" }}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+
+          {% if timeline_page.has_other_pages %}
+            <nav aria-label="History pagination" class="mt-3">
+              <ul class="pagination pagination-sm mb-0">
+                {% if timeline_page.has_previous %}
+                  <li class="page-item"><a class="page-link" href="?history_page={{ timeline_page.previous_page_number }}&event_type={{ event_type_filter|urlencode }}">Previous</a></li>
+                {% endif %}
+                <li class="page-item disabled"><span class="page-link">{{ timeline_page.number }} / {{ timeline_page.paginator.num_pages }}</span></li>
+                {% if timeline_page.has_next %}
+                  <li class="page-item"><a class="page-link" href="?history_page={{ timeline_page.next_page_number }}&event_type={{ event_type_filter|urlencode }}">Next</a></li>
+                {% endif %}
+              </ul>
+            </nav>
+          {% endif %}
+        {% else %}
+          <p class="small text-muted mb-0">No history events recorded yet.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- 6. Internal Notes -->
+    <section class="panel mb-3" aria-labelledby="section-notes">
+      <div class="panel-header">
+        <h2 id="section-notes" class="panel-title">Internal Notes (Confidential HR Only)</h2>
+      </div>
+      <div class="panel-body">
+        <form method="post" action="{% url 'recruitment:hr_candidate_add_note' candidate.pk %}" class="mb-3 pb-3 border-bottom">
+          {% csrf_token %}
+          <div class="mb-2">
+            <label for="{{ note_form.content.id_for_label }}" class="form-label small fw-medium mb-1">
+              {{ note_form.content.label }}
+            </label>
+            {{ note_form.content }}
+          </div>
+          <button type="submit" class="btn btn-sm btn-navy">Add Internal Note</button>
+        </form>
+
+        {% if internal_notes %}
+          <ul class="list-unstyled mb-0">
+            {% for note in internal_notes %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between small text-muted">
+                  <span class="fw-medium text-dark">{{ note.author_name }}</span>
+                  <span>{{ note.created_at|date:"Y-m-d H:i" }}</span>
+                </div>
+                <p class="small mb-0 mt-1">{{ note.content }}</p>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="small text-muted mb-0">No internal notes recorded yet.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Reserved Future Integration Points -->
+    <section class="panel" aria-labelledby="section-future">
+      <div class="panel-header">
+        <h2 id="section-future" class="panel-title">Upcoming Assessment Modules</h2>
+      </div>
+      <div class="panel-body small text-muted">
+        <ul class="mb-0 ps-3">
+          <li>GitHub Repository Analysis (Planned in Phase 4)</li>
+          <li>Human-Led Interviews &amp; Evaluations (Planned in Phase 5)</li>
+          <li>HR-Approved Candidate Feedback &amp; Offers (Planned in Phases 7&ndash;8)</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

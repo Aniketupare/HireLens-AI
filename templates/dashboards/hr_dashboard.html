@@ -7,69 +7,129 @@
   <div>
     <h1 class="page-title">{{ organization.name }} &mdash; HR Workspace</h1>
     <p class="page-subtitle mb-0">
-      Signed in as {{ membership.get_role_display }}.
+      Signed in as {{ membership.get_role_display }} &bull; {{ member_count }} active team member{{ member_count|pluralize }}.
     </p>
   </div>
-  {% if membership.is_senior_hr %}
-    <div class="d-flex gap-2">
-      <a href="{% url 'accounts:team_management' %}" class="btn btn-sm btn-navy">Invite Team Member</a>
-      <a href="{% url 'accounts:organization_settings' %}" class="btn btn-sm btn-outline-secondary">Organization Settings</a>
-    </div>
-  {% endif %}
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'recruitment:hr_job_create' %}" class="btn btn-sm btn-navy">Post Job</a>
+    <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="btn btn-sm btn-outline-secondary">Bulk Upload Resumes</a>
+    {% if membership.is_senior_hr %}
+      <a href="{% url 'accounts:team_management' %}" class="btn btn-sm btn-outline-secondary">
+        Team{% if pending_invites_count %} ({{ pending_invites_count }} pending){% endif %}
+      </a>
+    {% endif %}
+  </div>
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-sm-6 col-lg-4">
+  <div class="col-sm-6 col-lg-3">
     <div class="panel p-3">
-      <div class="metric-label">Active Workspace Members</div>
-      <div class="metric-value">{{ member_count }}</div>
+      <div class="metric-label">Active Jobs</div>
+      <div class="metric-value">{{ active_jobs_count }}</div>
     </div>
   </div>
-  <div class="col-sm-6 col-lg-4">
+  <div class="col-sm-6 col-lg-3">
     <div class="panel p-3">
-      <div class="metric-label">Your Workspace Role</div>
-      <div class="h6 mb-0 mt-2 text-dark">{{ membership.get_role_display }}</div>
+      <div class="metric-label">Total Applications</div>
+      <div class="metric-value">{{ total_applications_count }}</div>
     </div>
   </div>
-  {% if membership.is_senior_hr %}
-    <div class="col-sm-6 col-lg-4">
-      <div class="panel p-3">
-        <div class="metric-label">Pending Invitations</div>
-        <div class="metric-value">{{ pending_invites_count }}</div>
-      </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="panel p-3">
+      <div class="metric-label">Under Review</div>
+      <div class="metric-value">{{ under_review_count }}</div>
     </div>
-  {% endif %}
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="panel p-3">
+      <div class="metric-label">Shortlisted</div>
+      <div class="metric-value">{{ shortlisted_count }}</div>
+    </div>
+  </div>
 </div>
 
 <div class="row g-3">
   <div class="col-lg-6">
-    <section class="panel h-100" aria-labelledby="jobs-pipeline-heading">
-      <div class="panel-header">
-        <h2 id="jobs-pipeline-heading" class="panel-title">Job Postings &amp; Applications</h2>
+    <section class="panel h-100" aria-labelledby="recent-apps-heading">
+      <div class="panel-header d-flex align-items-center justify-content-between">
+        <h2 id="recent-apps-heading" class="panel-title">Recent Applications</h2>
+        <a href="{% url 'recruitment:hr_applicant_list' %}" class="small">View all</a>
       </div>
-      <div class="panel-body">
-        <div class="empty-state">
-          <p class="fw-medium mb-1">No recruitment records yet</p>
-          <p class="small text-muted mb-0">
-            Job postings, bulk resume parsing, and applicant tracking will be available once the Recruitment module (Phase 3) is enabled.
-          </p>
-        </div>
+      <div class="panel-body p-0">
+        {% if recent_applications %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Recent applications</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Candidate</th>
+                  <th scope="col">Job</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="pe-3">Applied</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for app in recent_applications %}
+                  <tr>
+                    <td class="ps-3">
+                      <a href="{% url 'recruitment:hr_candidate_detail' app.candidate_profile.pk %}" class="fw-medium">
+                        {{ app.candidate_profile.full_name }}
+                      </a>
+                    </td>
+                    <td class="small">{{ app.job.title }}</td>
+                    <td><span class="status-pill status-neutral">{{ app.get_status_display }}</span></td>
+                    <td class="pe-3 small text-muted">{{ app.applied_at|date:"Y-m-d" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-3">
+            <div class="empty-state">
+              <p class="fw-medium mb-1">No applications yet</p>
+              <p class="small text-muted mb-0">
+                Publish a job posting or import resumes to start tracking applicants.
+              </p>
+            </div>
+          </div>
+        {% endif %}
       </div>
     </section>
   </div>
 
   <div class="col-lg-6">
-    <section class="panel h-100" aria-labelledby="interviews-approvals-heading">
-      <div class="panel-header">
-        <h2 id="interviews-approvals-heading" class="panel-title">Upcoming Interviews &amp; Pending Approvals</h2>
+    <section class="panel h-100" aria-labelledby="recent-activity-heading">
+      <div class="panel-header d-flex align-items-center justify-content-between">
+        <h2 id="recent-activity-heading" class="panel-title">Recent Recruitment Activity</h2>
+        <a href="{% url 'recruitment:hr_candidate_list' %}" class="small">Candidates</a>
       </div>
       <div class="panel-body">
-        <div class="empty-state">
-          <p class="fw-medium mb-1">No scheduled interviews or pending approvals</p>
-          <p class="small text-muted mb-0">
-            Human-led interview scheduling, evaluations, and HR feedback approvals will appear here in Phases 5 and 7.
-          </p>
-        </div>
+        {% if recent_activity %}
+          <ul class="list-unstyled mb-0">
+            {% for event in recent_activity %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between gap-2">
+                  <a href="{% url 'recruitment:hr_candidate_detail' event.candidate_profile.pk %}" class="fw-medium small">
+                    {{ event.event_title }}
+                  </a>
+                  <span class="text-muted small">{{ event.created_at|date:"Y-m-d H:i" }}</span>
+                </div>
+                <div class="small text-muted">
+                  {{ event.candidate_profile.full_name }}
+                  {% if event.responsible_user_name %} &bull; by {{ event.responsible_user_name }}{% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-state">
+            <p class="fw-medium mb-1">No recruitment activity recorded</p>
+            <p class="small text-muted mb-0">
+              Candidate imports, applications, resume updates, and stage changes appear here chronologically.
+            </p>
+          </div>
+        {% endif %}
       </div>
     </section>
   </div>

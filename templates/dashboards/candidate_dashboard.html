@@ -8,38 +8,119 @@
     <h1 class="page-title">Candidate Portal</h1>
     <p class="page-subtitle mb-0">Welcome, {{ profile_user.full_name }}.</p>
   </div>
-  <a href="{% url 'accounts:profile' %}" class="btn btn-sm btn-outline-secondary">Edit Profile</a>
+  <div class="d-flex gap-2">
+    <a href="{% url 'recruitment:candidate_job_board' %}" class="btn btn-sm btn-navy">Browse Published Jobs</a>
+    <a href="{% url 'recruitment:candidate_profile_edit' %}" class="btn btn-sm btn-outline-secondary">Update Profile &amp; Resume</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-4">
+    <div class="panel p-3">
+      <div class="metric-label">Profile Completion</div>
+      <div class="metric-value">{{ profile_completion }}%</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="panel p-3">
+      <div class="metric-label">Submitted Applications</div>
+      <div class="metric-value">{{ total_applications_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="panel p-3">
+      <div class="metric-label">Saved Profile Resume</div>
+      {% if current_resume %}
+        <div class="small fw-medium mt-2">
+          {{ current_resume.original_filename }} (v{{ current_resume.version_number }})
+        </div>
+        <div class="mt-1">
+          <a href="{% url 'recruitment:resume_preview' current_resume.pk %}" class="small me-2">Preview</a>
+          <a href="{% url 'recruitment:resume_download' current_resume.pk %}" class="small">Download</a>
+        </div>
+      {% else %}
+        <div class="small text-muted mt-2">
+          No resume uploaded yet. <a href="{% url 'recruitment:candidate_profile_edit' %}">Upload resume</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 <div class="row g-3">
-  <div class="col-lg-6">
+  <div class="col-lg-7">
     <section class="panel h-100" aria-labelledby="my-applications-heading">
-      <div class="panel-header">
-        <h2 id="my-applications-heading" class="panel-title">My Applications</h2>
+      <div class="panel-header d-flex align-items-center justify-content-between">
+        <h2 id="my-applications-heading" class="panel-title">Current Applications</h2>
+        <a href="{% url 'recruitment:candidate_applications' %}" class="small">All applications</a>
       </div>
-      <div class="panel-body">
-        <div class="empty-state">
-          <p class="fw-medium mb-1">No applications submitted</p>
-          <p class="small text-muted mb-0">
-            Published job postings and your application history will appear here once Recruitment (Phase 3) is enabled.
-          </p>
-        </div>
+      <div class="panel-body p-0">
+        {% if my_applications %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Your job applications</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="ps-3">Role</th>
+                  <th scope="col">Organization</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="pe-3 text-end">Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for app in my_applications %}
+                  <tr>
+                    <td class="ps-3 fw-medium">{{ app.job.title }}</td>
+                    <td class="small">{{ app.organization.name }}</td>
+                    <td><span class="status-pill status-neutral">{{ app.get_status_display }}</span></td>
+                    <td class="pe-3 text-end">
+                      <a href="{% url 'recruitment:candidate_application_detail' app.pk %}" class="small">View</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="p-3">
+            <div class="empty-state">
+              <p class="fw-medium mb-1">No applications submitted</p>
+              <p class="small text-muted mb-0">
+                Explore <a href="{% url 'recruitment:candidate_job_board' %}">published job openings</a> to submit your first application.
+              </p>
+            </div>
+          </div>
+        {% endif %}
       </div>
     </section>
   </div>
 
-  <div class="col-lg-6">
-    <section class="panel h-100" aria-labelledby="my-interviews-offers-heading">
+  <div class="col-lg-5">
+    <section class="panel h-100" aria-labelledby="candidate-activity-heading">
       <div class="panel-header">
-        <h2 id="my-interviews-offers-heading" class="panel-title">Upcoming Interviews &amp; Offers</h2>
+        <h2 id="candidate-activity-heading" class="panel-title">Recent Application Activity</h2>
       </div>
       <div class="panel-body">
-        <div class="empty-state">
-          <p class="fw-medium mb-1">No upcoming interviews or offers</p>
-          <p class="small text-muted mb-0">
-            Interview schedules, approved feedback, and digital offer letters will appear here in Phases 5, 7, and 8.
-          </p>
-        </div>
+        {% if recent_activity %}
+          <ul class="list-unstyled mb-0">
+            {% for event in recent_activity %}
+              <li class="pb-2 mb-2 border-bottom">
+                <div class="d-flex justify-content-between gap-2">
+                  <span class="small fw-medium">{{ event.event_title }}</span>
+                  <span class="small text-muted">{{ event.created_at|date:"Y-m-d" }}</span>
+                </div>
+                <div class="small text-muted">{{ event.organization.name }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-state">
+            <p class="fw-medium mb-1">No application activity yet</p>
+            <p class="small text-muted mb-0">
+              Your application submissions, resume updates, and stage changes will appear here.
+            </p>
+          </div>
+        {% endif %}
       </div>
     </section>
   </div>

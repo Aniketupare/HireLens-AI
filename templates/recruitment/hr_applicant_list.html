@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Applicants (ATS) | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">
+      {% if selected_job %}Applicants for {{ selected_job.title }}{% else %}Applicant Tracking System{% endif %}
+    </h1>
+    <p class="page-subtitle mb-0">Filter, review, shortlist, and compare applicants in {{ active_org.name }}.</p>
+  </div>
+  <a href="{% url 'recruitment:hr_candidate_compare' %}" class="btn btn-sm btn-outline-secondary">Compare Candidates</a>
+</div>
+
+<search class="panel p-3 mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label for="atsQ" class="form-label small mb-1">Search</label>
+      <input id="atsQ" type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, email, or job title">
+    </div>
+    <div class="col-md-2">
+      <label for="atsJob" class="form-label small mb-1">Job</label>
+      <select id="atsJob" name="job" class="form-select form-select-sm">
+        <option value="">All jobs</option>
+        {% for j in org_jobs %}
+          <option value="{{ j.pk }}" {% if selected_job and selected_job.pk == j.pk %}selected{% endif %}>{{ j.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label for="atsSkill" class="form-label small mb-1">Skill</label>
+      <input id="atsSkill" type="text" name="skill" value="{{ skill }}" class="form-control form-control-sm" placeholder="e.g. Python">
+    </div>
+    <div class="col-md-2">
+      <label for="atsStatus" class="form-label small mb-1">Status</label>
+      <select id="atsStatus" name="status" class="form-select form-select-sm">
+        <option value="">All statuses</option>
+        {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label for="atsExp" class="form-label small mb-1">Min exp</label>
+      <input id="atsExp" type="number" min="0" name="min_exp" value="{{ min_exp }}" class="form-control form-control-sm" placeholder="0">
+    </div>
+    <div class="col-md-2">
+      <label for="atsDateFrom" class="form-label small mb-1">Applied from</label>
+      <input id="atsDateFrom" type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2">
+      <label for="atsDateTo" class="form-label small mb-1">Applied to</label>
+      <input id="atsDateTo" type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2">
+      <div class="form-check mt-3">
+        <input id="atsShortlisted" type="checkbox" name="shortlisted" value="1" class="form-check-input" {% if shortlisted_only %}checked{% endif %}>
+        <label for="atsShortlisted" class="form-check-label small">Shortlisted only</label>
+      </div>
+    </div>
+    <div class="col-md-3 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-navy">Apply Filters</button>
+      <a href="{% url 'recruitment:hr_applicant_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</search>
+
+<section class="panel" aria-labelledby="ats-table-heading">
+  <div class="panel-header">
+    <h2 id="ats-table-heading" class="panel-title">Applications ({{ page_obj.paginator.count }})</h2>
+  </div>
+  <div class="panel-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <caption class="visually-hidden">Job applications in {{ active_org.name }}</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="ps-3">Candidate</th>
+            <th scope="col">Job</th>
+            <th scope="col">Skill Overlap</th>
+            <th scope="col">Resume</th>
+            <th scope="col">Status</th>
+            <th scope="col">Applied</th>
+            <th scope="col" class="pe-3 text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in page_obj %}
+            <tr>
+              <td class="ps-3">
+                <a href="{% url 'recruitment:hr_candidate_detail' app.candidate_profile.pk %}" class="fw-medium">
+                  {{ app.candidate_profile.full_name }}
+                </a>
+                <div class="small text-muted">{{ app.candidate_profile.email|default:"No email" }}</div>
+              </td>
+              <td class="small">{{ app.job.title }}</td>
+              <td class="small">
+                {{ app.skill_match_percent|floatformat:0 }}%
+                <span class="text-muted">({{ app.matched_skills|length }}/{{ app.job.required_skills|length }})</span>
+              </td>
+              <td class="small">
+                {% if app.resume_document %}
+                  <a href="{% url 'recruitment:resume_preview' app.resume_document.pk %}">v{{ app.resume_document.version_number }}</a>
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="status-pill {% if app.status == 'shortlisted' %}status-ready{% elif app.status == 'rejected' %}status-danger{% else %}status-neutral{% endif %}">
+                  {{ app.get_status_display }}
+                </span>
+              </td>
+              <td class="small text-muted">{{ app.applied_at|date:"Y-m-d" }}</td>
+              <td class="pe-3 text-end text-nowrap">
+                <a href="{% url 'recruitment:hr_candidate_detail' app.candidate_profile.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+                {% if app.status == 'applied' or app.status == 'under_review' %}
+                  <form method="post" action="{% url 'recruitment:hr_shortlist_toggle' app.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-navy">Shortlist</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="text-center text-muted py-4">No applications match the selected filters.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{% if page_obj.has_other_pages %}
+  <nav aria-label="Applicants pagination" class="mt-3">
+    <ul class="pagination pagination-sm mb-0">
+      {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&skill={{ skill|urlencode }}&status={{ status_filter|urlencode }}">Previous</a></li>
+      {% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&skill={{ skill|urlencode }}&status={{ status_filter|urlencode }}">Next</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+{% endif %}
+{% endblock %}

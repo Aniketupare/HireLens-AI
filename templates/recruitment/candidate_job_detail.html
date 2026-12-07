@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}{{ job.title }} | {{ job.organization.name }} | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">{{ job.title }}</h1>
+    <p class="page-subtitle mb-0">
+      {{ job.organization.name }} &bull; {{ job.department }} &bull; {{ job.location }} ({{ job.get_work_mode_display }})
+    </p>
+  </div>
+  <a href="{% url 'recruitment:candidate_job_board' %}" class="btn btn-sm btn-outline-secondary">Back to Jobs</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <section class="panel mb-3" aria-labelledby="job-desc-heading">
+      <div class="panel-header">
+        <h2 id="job-desc-heading" class="panel-title">Role Description</h2>
+      </div>
+      <div class="panel-body">
+        <dl class="row small mb-3">
+          <dt class="col-sm-4 text-muted">Employment Type</dt>
+          <dd class="col-sm-8">{{ job.get_employment_type_display }}</dd>
+          <dt class="col-sm-4 text-muted">Minimum Experience</dt>
+          <dd class="col-sm-8">{{ job.min_experience_years }} year{{ job.min_experience_years|pluralize }}</dd>
+          {% if job.education_requirements %}
+            <dt class="col-sm-4 text-muted">Education</dt>
+            <dd class="col-sm-8">{{ job.education_requirements }}</dd>
+          {% endif %}
+          {% if job.salary_range %}
+            <dt class="col-sm-4 text-muted">Salary Range</dt>
+            <dd class="col-sm-8">{{ job.salary_range }}</dd>
+          {% endif %}
+          <dt class="col-sm-4 text-muted">Vacancies</dt>
+          <dd class="col-sm-8">{{ job.vacancies }}</dd>
+          {% if job.application_deadline %}
+            <dt class="col-sm-4 text-muted">Application Deadline</dt>
+            <dd class="col-sm-8">{{ job.application_deadline|date:"Y-m-d" }}</dd>
+          {% endif %}
+        </dl>
+
+        <h3 class="h6">Description</h3>
+        <p class="small" style="white-space: pre-line;">{{ job.description }}</p>
+
+        <h3 class="h6 mt-3">Responsibilities</h3>
+        <p class="small" style="white-space: pre-line;">{{ job.responsibilities }}</p>
+
+        <h3 class="h6 mt-3">Required Skills</h3>
+        <p class="small">{{ job.required_skills|join:", "|default:"None specified" }}</p>
+
+        {% if job.preferred_skills %}
+          <h3 class="h6 mt-3">Preferred Skills</h3>
+          <p class="small mb-0">{{ job.preferred_skills|join:", " }}</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-4">
+    <section class="panel" aria-labelledby="apply-panel-heading">
+      <div class="panel-header">
+        <h2 id="apply-panel-heading" class="panel-title">Application</h2>
+      </div>
+      <div class="panel-body">
+        {% if existing_app %}
+          <div class="alert alert-info py-2 small mb-3" role="status">
+            You applied to this role on {{ existing_app.applied_at|date:"Y-m-d" }}.
+            Current status: <strong>{{ existing_app.get_status_display }}</strong>.
+          </div>
+          <a href="{% url 'recruitment:candidate_application_detail' existing_app.pk %}" class="btn btn-sm btn-navy">View My Application</a>
+        {% elif not job.accepts_applications %}
+          <div class="alert alert-secondary py-2 small mb-0" role="status">
+            This job posting is closed and is no longer accepting applications.
+          </div>
+        {% else %}
+          <form method="post" action="{% url 'recruitment:candidate_job_apply' job.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% if saved_resume %}
+              <p class="small text-muted mb-2">
+                Saved profile resume: <strong>{{ saved_resume.original_filename }}</strong> (v{{ saved_resume.version_number }})
+              </p>
+            {% endif %}
+            {% for field in apply_form %}
+              <div class="mb-3">
+                {% if field.name == 'use_saved_resume' %}
+                  <div class="form-check">
+                    {{ field }}
+                    <label for="{{ field.id_for_label }}" class="form-check-label small fw-medium">{{ field.label }}</label>
+                  </div>
+                {% else %}
+                  <label for="{{ field.id_for_label }}" class="form-label small fw-medium">{{ field.label }}</label>
+                  {{ field }}
+                {% endif %}
+              </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-sm btn-navy">Submit Application</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -7,7 +7,15 @@ from core.permissions import (
     candidate_access_required,
     org_role_required,
     resolve_active_membership,
+    scope_to_organization,
 )
+from recruitment.models import (
+    CandidateTimelineEvent,
+    Job,
+    JobApplication,
+    ResumeDocument,
+)
+from recruitment.services import get_or_create_personal_profile
 
 
 def home(request):
@@ -46,9 +54,32 @@ def dashboard(request):
     OrganizationMembership.Role.HR,
 )
 def hr_dashboard(request):
-    """HR and Senior HR organization workspace dashboard (Phase 2 real metrics only)."""
+    """HR and Senior HR organization workspace dashboard using real MongoDB records."""
     org = request.active_org
     membership = request.active_membership
+
+    active_jobs_count = scope_to_organization(Job.objects.all(), org).filter(
+        status=Job.Status.PUBLISHED
+    ).count()
+    org_applications = scope_to_organization(JobApplication.objects.all(), org)
+    total_applications_count = org_applications.count()
+    under_review_count = org_applications.filter(
+        status=JobApplication.Status.UNDER_REVIEW
+    ).count()
+    shortlisted_count = org_applications.filter(
+        status=JobApplication.Status.SHORTLISTED
+    ).count()
+
+    recent_applications = (
+        org_applications.select_related("job", "candidate_profile")
+        .order_by("-applied_at")[:6]
+    )
+    recent_activity = (
+        scope_to_organization(CandidateTimelineEvent.objects.all(), org)
+        .select_related("candidate_profile")
+        .order_by("-created_at")[:8]
+    )
+
     member_count = OrganizationMembership.objects.filter(
         organization=org, is_active=True
     ).count()
@@ -65,6 +96,12 @@ def hr_dashboard(request):
         {
             "organization": org,
             "membership": membership,
+            "active_jobs_count": active_jobs_count,
+            "total_applications_count": total_applications_count,
+            "under_review_count": under_review_count,
+            "shortlisted_count": shortlisted_count,
+            "recent_applications": recent_applications,
+            "recent_activity": recent_activity,
             "member_count": member_count,
             "pending_invites_count": pending_invites_count,
         },
@@ -73,7 +110,7 @@ def hr_dashboard(request):
 
 @org_role_required(OrganizationMembership.Role.INTERVIEWER)
 def interviewer_dashboard(request):
-    """Interviewer workspace dashboard (Phase 2 real metrics only)."""
+    """Interviewer workspace dashboard (empty state until Phase 5 interviews)."""
     return render(
         request,
         "dashboards/interviewer_dashboard.html",
@@ -86,11 +123,42 @@ def interviewer_dashboard(request):
 
 @candidate_access_required
 def candidate_dashboard(request):
-    """Candidate portal dashboard (Phase 2 real account summary only)."""
+    """Candidate portal dashboard showing real profile completion, applications, and resumes."""
+    personal_profile = get_or_create_personal_profile(request.user)
+    profile_completion = personal_profile.completion_percentage()
+
+    current_resume = (
+        ResumeDocument.objects.filter(
+            personal_profile=personal_profile,
+            organization__isnull=True,
+            is_current=True,
+        ).first()
+    )
+    my_applications = list(
+        JobApplication.objects.select_related("job", "organization", "resume_document")
+        .filter(candidate_profile__user=request.user)
+        .order_by("-applied_at")[:6]
+    )
+    total_applications_count = JobApplication.objects.filter(
+        candidate_profile__user=request.user
+    ).count()
+
+    recent_activity = (
+        CandidateTimelineEvent.objects.select_related("organization", "application")
+        .filter(candidate_profile__user=request.user, is_candidate_visible=True)
+        .order_by("-created_at")[:8]
+    )
+
     return render(
         request,
         "dashboards/candidate_dashboard.html",
         {
             "profile_user": request.user,
+            "personal_profile": personal_profile,
+            "profile_completion": profile_completion,
+            "current_resume": current_resume,
+            "my_applications": my_applications,
+            "total_applications_count": total_applications_count,
+            "recent_activity": recent_activity,
         },
     )

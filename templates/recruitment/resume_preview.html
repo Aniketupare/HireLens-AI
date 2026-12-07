@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Resume Preview | {{ resume.original_filename }} | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">{{ resume.original_filename }}</h1>
+    <p class="page-subtitle mb-0">
+      Version {{ resume.version_number }} &bull; {{ resume.file_type|upper }} &bull; {{ resume.get_processing_status_display }}
+    </p>
+  </div>
+  <a href="{% url 'recruitment:resume_download' resume.pk %}" class="btn btn-sm btn-navy">Download File</a>
+</div>
+
+{% if resume.fields_requiring_confirmation %}
+  <div class="alert alert-warning py-2 small mb-3" role="status">
+    Fields requiring manual confirmation: <strong>{{ resume.fields_requiring_confirmation|join:", " }}</strong>
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <section class="panel" aria-labelledby="parsed-meta-heading">
+      <div class="panel-header">
+        <h2 id="parsed-meta-heading" class="panel-title">Extracted Fields</h2>
+      </div>
+      <div class="panel-body small">
+        <dl class="mb-0">
+          <dt class="text-muted">Name</dt>
+          <dd>{{ resume.parsed_data.full_name|default:"Needs confirmation" }}</dd>
+          <dt class="text-muted">Email</dt>
+          <dd>{{ resume.parsed_data.email|default:"Needs confirmation" }}</dd>
+          <dt class="text-muted">Phone</dt>
+          <dd>{{ resume.parsed_data.phone|default:"Needs confirmation" }}</dd>
+          <dt class="text-muted">GitHub</dt>
+          <dd>{{ resume.parsed_data.github_url|default:"Not found" }}</dd>
+          <dt class="text-muted">LinkedIn</dt>
+          <dd>{{ resume.parsed_data.linkedin_url|default:"Not found" }}</dd>
+          <dt class="text-muted">Detected Skills</dt>
+          <dd class="mb-0">{{ resume.parsed_data.skills|join:", "|default:"None detected" }}</dd>
+        </dl>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-8">
+    <section class="panel" aria-labelledby="extracted-text-heading">
+      <div class="panel-header">
+        <h2 id="extracted-text-heading" class="panel-title">Extracted Text Preview</h2>
+      </div>
+      <div class="panel-body">
+        <pre role="region" aria-labelledby="extracted-text-heading" tabindex="0" class="small bg-light p-3 border rounded-1 mb-0" style="white-space: pre-wrap; max-height: 540px; overflow-y: auto;">{{ resume.extracted_text }}</pre>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

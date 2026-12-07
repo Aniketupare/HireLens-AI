@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Candidate | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="auth-container-wide">
+  <div class="mb-3">
+    <h1 class="page-title">Edit &amp; Confirm Candidate Details</h1>
+    <p class="page-subtitle mb-0">{{ candidate.full_name }} &bull; {{ active_org.name }}</p>
+  </div>
+
+  <section class="panel" aria-labelledby="edit-cand-heading">
+    <div class="panel-header">
+      <h2 id="edit-cand-heading" class="panel-title">Candidate Information</h2>
+    </div>
+    <div class="panel-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            {% if field.name == 'mark_confirmed' %}
+              <div class="form-check">
+                {{ field }}
+                <label for="{{ field.id_for_label }}" class="form-check-label small fw-medium">{{ field.label }}</label>
+              </div>
+            {% else %}
+              <label for="{{ field.id_for_label }}" class="form-label small fw-medium">{{ field.label }}</label>
+              {{ field }}
+            {% endif %}
+            {% for error in field.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-sm btn-navy">Save Candidate Profile</button>
+        <a href="{% url 'recruitment:hr_candidate_detail' candidate.pk %}" class="btn btn-sm btn-outline-secondary ms-2">Cancel</a>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}
