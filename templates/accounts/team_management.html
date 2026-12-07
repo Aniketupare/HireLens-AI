@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Team &amp; Invitations | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="page-title">Team &amp; Invitations</h1>
+  <p class="page-subtitle mb-0">
+    Manage workspace members and send single-use invitations for {{ organization.name }}.
+  </p>
+</div>
+
+{% if created_invite_url %}
+  <div class="alert alert-info py-2 mb-3" role="status">
+    <div class="small fw-semibold mb-1">Shareable Invitation Link</div>
+    <div class="input-group input-group-sm">
+      <label for="latestInviteUrl" class="visually-hidden">Invitation URL</label>
+      <input id="latestInviteUrl" type="text" class="form-control" value="{{ created_invite_url }}" readonly>
+      <button type="button" class="btn btn-navy" data-copy-target="latestInviteUrl">Copy Link</button>
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <section class="panel h-100" aria-labelledby="invite-heading">
+      <div class="panel-header">
+        <h2 id="invite-heading" class="panel-title">Invite Team Member</h2>
+      </div>
+      <div class="panel-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% for field in invite_form %}
+            <div class="mb-3">
+              <label for="{{ field.id_for_label }}" class="form-label small fw-medium">{{ field.label }}</label>
+              {{ field }}
+              {% for error in field.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-sm btn-navy">Create Invitation</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="panel h-100" aria-labelledby="members-heading">
+      <div class="panel-header">
+        <h2 id="members-heading" class="panel-title">Workspace Members ({{ memberships|length }})</h2>
+      </div>
+      <div class="panel-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <caption class="visually-hidden">Organization members and role controls</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="ps-3">Member</th>
+                <th scope="col">Role</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="pe-3 text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in memberships %}
+                <tr>
+                  <td class="ps-3">
+                    <div class="fw-medium">{{ m.user.full_name }}</div>
+                    <div class="small text-muted">{{ m.user.email }}</div>
+                  </td>
+                  <td>
+                    <form method="post" action="{% url 'accounts:update_membership' m.pk %}" class="d-flex align-items-center gap-1">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="change_role">
+                      <label for="role-{{ m.pk }}" class="visually-hidden">Role for {{ m.user.email }}</label>
+                      <select id="role-{{ m.pk }}" name="role" class="form-select form-select-sm">
+                        {% for val, label in role_choices %}
+                          <option value="{{ val }}" {% if m.role == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                      <button type="submit" class="btn btn-sm btn-outline-secondary">Update</button>
+                    </form>
+                  </td>
+                  <td>
+                    {% if m.is_active %}
+                      <span class="status-pill status-ready">Active</span>
+                    {% else %}
+                      <span class="status-pill status-danger">Inactive</span>
+                    {% endif %}
+                  </td>
+                  <td class="pe-3 text-end">
+                    <form method="post" action="{% url 'accounts:update_membership' m.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="toggle_active">
+                      <button type="submit" class="btn btn-sm btn-outline-secondary">
+                        {% if m.is_active %}Deactivate{% else %}Activate{% endif %}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="4" class="text-center text-muted py-3">No members found.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<section class="panel mt-3" aria-labelledby="invitations-table-heading">
+  <div class="panel-header">
+    <h2 id="invitations-table-heading" class="panel-title">Invitations</h2>
+  </div>
+  <div class="panel-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <caption class="visually-hidden">Organization invitations</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="ps-3">Email</th>
+            <th scope="col">Role</th>
+            <th scope="col">Status</th>
+            <th scope="col">Expires</th>
+            <th scope="col">Invite Link</th>
+            <th scope="col" class="pe-3 text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invitations %}
+            <tr>
+              <td class="ps-3">{{ inv.email }}</td>
+              <td>{{ inv.get_role_display }}</td>
+              <td>
+                {% if inv.status == 'pending' %}
+                  <span class="status-pill status-warn">Pending</span>
+                {% elif inv.status == 'accepted' %}
+                  <span class="status-pill status-ready">Accepted</span>
+                {% else %}
+                  <span class="status-pill status-neutral">{{ inv.get_status_display }}</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ inv.expires_at|date:"Y-m-d H:i" }} UTC</td>
+              <td>
+                {% if inv.status == 'pending' %}
+                  <div class="input-group input-group-sm" style="max-width: 260px;">
+                    <label for="inv-link-{{ inv.pk }}" class="visually-hidden">Link for {{ inv.email }}</label>
+                    <input id="inv-link-{{ inv.pk }}" type="text" class="form-control" value="{{ inv.accept_url }}" readonly>
+                    <button type="button" class="btn btn-outline-secondary" data-copy-target="inv-link-{{ inv.pk }}">Copy</button>
+                  </div>
+                {% else %}
+                  <span class="text-muted small">Unavailable</span>
+                {% endif %}
+              </td>
+              <td class="pe-3 text-end">
+                {% if inv.status == 'pending' %}
+                  <form method="post" action="{% url 'accounts:revoke_invitation' inv.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Revoke</button>
+                  </form>
+                {% else %}
+                  <span class="text-muted small">-</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-3">No invitations have been created yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

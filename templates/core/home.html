@@ -6,48 +6,57 @@
 <div class="page-header mb-4">
   <h1 class="page-title">HireLens AI</h1>
   <p class="page-subtitle mb-0">
-    Multi-tenant recruitment and human-led interview management platform.
+    Multi-tenant recruitment and human-led interview management workspace.
   </p>
 </div>
 
-<section aria-labelledby="architecture-summary-heading" class="panel">
-  <div class="panel-header">
-    <h2 id="architecture-summary-heading" class="panel-title">Phase 1 Initialization Status</h2>
+<div class="row g-3">
+  <div class="col-md-4">
+    <section class="panel h-100" aria-labelledby="sign-in-heading">
+      <div class="panel-header">
+        <h2 id="sign-in-heading" class="panel-title">Existing Account</h2>
+      </div>
+      <div class="panel-body d-flex flex-column justify-content-between">
+        <p class="text-body-secondary small mb-3">
+          Sign in with your email address to access your organization workspace or candidate portal.
+        </p>
+        <div>
+          <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-navy">Sign In</a>
+        </div>
+      </div>
+    </section>
   </div>
-  <div class="panel-body">
-    <p class="text-body-secondary mb-3">
-      Core Django project structure and MongoDB Atlas backend integration are configured.
-      Feature modules will be implemented sequentially according to the approved development plan.
-    </p>
-    <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0">
-        <caption class="visually-hidden">Configured platform components</caption>
-        <thead>
-          <tr>
-            <th scope="col">Component</th>
-            <th scope="col">Configuration</th>
-            <th scope="col">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Web Framework</td>
-            <td>Django 6.1 (Modular Monolith)</td>
-            <td><span class="status-pill status-ready">Configured</span></td>
-          </tr>
-          <tr>
-            <td>Database Backend</td>
-            <td>Official Django MongoDB Backend (ObjectId PKs)</td>
-            <td><span class="status-pill status-ready">Configured</span></td>
-          </tr>
-          <tr>
-            <td>Authentication &amp; Tenants</td>
-            <td>Custom User &amp; Organization Isolation (Phase 2)</td>
-            <td><span class="status-pill status-pending">Planned</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+
+  <div class="col-md-4">
+    <section class="panel h-100" aria-labelledby="candidate-reg-heading">
+      <div class="panel-header">
+        <h2 id="candidate-reg-heading" class="panel-title">Candidates</h2>
+      </div>
+      <div class="panel-body d-flex flex-column justify-content-between">
+        <p class="text-body-secondary small mb-3">
+          Create a candidate account to manage your profile and track applications and interviews.
+        </p>
+        <div>
+          <a href="{% url 'accounts:register_candidate' %}" class="btn btn-sm btn-outline-secondary">Register as Candidate</a>
+        </div>
+      </div>
+    </section>
   </div>
-</section>
+
+  <div class="col-md-4">
+    <section class="panel h-100" aria-labelledby="org-reg-heading">
+      <div class="panel-header">
+        <h2 id="org-reg-heading" class="panel-title">Organizations</h2>
+      </div>
+      <div class="panel-body d-flex flex-column justify-content-between">
+        <p class="text-body-secondary small mb-3">
+          Register an organization workspace to invite HR staff and interviewers under isolated access controls.
+        </p>
+        <div>
+          <a href="{% url 'accounts:register_organization' %}" class="btn btn-sm btn-outline-secondary">Register Organization</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
 {% endblock %}

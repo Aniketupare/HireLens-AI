@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Interviewer Dashboard | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="page-title">{{ organization.name }} &mdash; Interviewer Workspace</h1>
+  <p class="page-subtitle mb-0">
+    View interviews assigned to you and submit structured evaluations with reasoning.
+  </p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="panel p-3">
+      <div class="metric-label">Organization</div>
+      <div class="h6 mb-0 mt-1">{{ organization.name }}</div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel p-3">
+      <div class="metric-label">Access Scope</div>
+      <div class="h6 mb-0 mt-1">Assigned Interviews Only</div>
+    </div>
+  </div>
+</div>
+
+<section class="panel" aria-labelledby="assigned-interviews-heading">
+  <div class="panel-header">
+    <h2 id="assigned-interviews-heading" class="panel-title">Assigned Interviews</h2>
+  </div>
+  <div class="panel-body">
+    <div class="empty-state">
+      <p class="fw-medium mb-1">No interviews assigned</p>
+      <p class="small text-muted mb-0">
+        Assigned interviews, Daily.co join links, interview notes, and HR clarification requests will appear here once Interview Management (Phase 5) is active.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}

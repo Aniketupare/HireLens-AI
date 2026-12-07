@@ -51,7 +51,13 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django_mongodb_backend",
     "core.apps.CoreConfig",
+    "accounts.apps.AccountsConfig",
 ]
+
+AUTH_USER_MODEL = "accounts.User"
+LOGIN_URL = "accounts:login"
+LOGIN_REDIRECT_URL = "core:dashboard"
+LOGOUT_REDIRECT_URL = "accounts:login"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -60,6 +66,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.middleware.ActiveOrganizationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -76,6 +83,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.workspace_context",
             ],
         },
     },
@@ -90,6 +98,9 @@ DATABASES = {
         "ENGINE": "django_mongodb_backend",
         "HOST": os.getenv("MONGODB_URI", "mongodb://localhost:27017/"),
         "NAME": os.getenv("MONGODB_DB_NAME", "hirelens_ai"),
+        "TEST": {
+            "NAME": os.getenv("MONGODB_TEST_DB_NAME", "hirelens_ai_test"),
+        },
     },
 }
 

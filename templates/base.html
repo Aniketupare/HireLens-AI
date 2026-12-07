@@ -11,6 +11,10 @@
     integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
     crossorigin="anonymous"
   >
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  >
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
   {% block extra_css %}{% endblock %}
 </head>
@@ -19,35 +23,168 @@
 
   <div class="app-shell">
     <aside class="app-sidebar" aria-label="Workspace navigation">
-      <div class="sidebar-brand">
-        <a href="{% url 'core:home' %}" class="brand-link">HireLens AI</a>
-        <span class="brand-subtitle">Recruitment &amp; Interview Platform</span>
+      <div class="sidebar-brand d-flex align-items-center justify-content-between">
+        <div>
+          <a href="{% url 'core:home' %}" class="brand-link">HireLens AI</a>
+          <span class="brand-subtitle">Recruitment &amp; Interview Platform</span>
+        </div>
+        <button
+          class="btn btn-sm btn-outline-light d-md-none"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#sidebarNavCollapse"
+          aria-expanded="false"
+          aria-controls="sidebarNavCollapse"
+          aria-label="Toggle navigation menu"
+        >
+          <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
       </div>
 
-      <nav aria-label="Primary">
-        <ul class="sidebar-nav list-unstyled mb-0">
-          <li>
-            <a href="{% url 'core:home' %}" class="sidebar-link active" aria-current="page">
-              Workspace Overview
-            </a>
-          </li>
-          <li>
-            <a href="{% url 'core:health' %}" class="sidebar-link">
-              System Health (JSON)
-            </a>
-          </li>
-        </ul>
-      </nav>
+      <div class="collapse d-md-block" id="sidebarNavCollapse">
+        {% if user.is_authenticated and user_memberships|length > 1 %}
+          <form method="post" action="{% url 'accounts:switch_organization' %}" class="mb-3 pb-3 border-bottom border-secondary-subtle">
+            {% csrf_token %}
+            <label for="orgSwitcherSelect" class="form-label text-light small mb-1">Active Organization</label>
+            <div class="input-group input-group-sm">
+              <select id="orgSwitcherSelect" name="organization_id" class="form-select form-select-sm">
+                {% for membership in user_memberships %}
+                  <option
+                    value="{{ membership.organization.pk }}"
+                    {% if active_org and membership.organization.pk == active_org.pk %}selected{% endif %}
+                  >
+                    {{ membership.organization.name }} ({{ membership.get_role_display }})
+                  </option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-light">Switch</button>
+            </div>
+          </form>
+        {% elif active_org %}
+          <div class="sidebar-org-badge mb-3 pb-2 border-bottom border-secondary-subtle">
+            <div class="small text-light fw-semibold">{{ active_org.name }}</div>
+            <div class="small text-secondary-light">{{ active_membership.get_role_display }}</div>
+          </div>
+        {% endif %}
+
+        <nav aria-label="Primary">
+          <ul class="sidebar-nav list-unstyled mb-0">
+            {% if user.is_authenticated %}
+              {% if is_super_admin %}
+                <li>
+                  <a href="{% url 'accounts:super_admin_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'super_admin_dashboard' %}active{% endif %}">
+                    <i class="bi bi-building me-2" aria-hidden="true"></i>Organizations
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'accounts:super_admin_users' %}" class="sidebar-link {% if request.resolver_match.url_name == 'super_admin_users' %}active{% endif %}">
+                    <i class="bi bi-people me-2" aria-hidden="true"></i>Platform Users
+                  </a>
+                </li>
+              {% elif is_hr_staff %}
+                <li>
+                  <a href="{% url 'core:hr_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_dashboard' %}active{% endif %}">
+                    <i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>HR Dashboard
+                  </a>
+                </li>
+                {% if is_senior_hr %}
+                  <li>
+                    <a href="{% url 'accounts:team_management' %}" class="sidebar-link {% if request.resolver_match.url_name == 'team_management' %}active{% endif %}">
+                      <i class="bi bi-person-plus me-2" aria-hidden="true"></i>Team &amp; Invitations
+                    </a>
+                  </li>
+                  <li>
+                    <a href="{% url 'accounts:organization_settings' %}" class="sidebar-link {% if request.resolver_match.url_name == 'organization_settings' %}active{% endif %}">
+                      <i class="bi bi-sliders me-2" aria-hidden="true"></i>Organization Settings
+                    </a>
+                  </li>
+                {% endif %}
+              {% elif is_interviewer %}
+                <li>
+                  <a href="{% url 'core:interviewer_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'interviewer_dashboard' %}active{% endif %}">
+                    <i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Interviewer Dashboard
+                  </a>
+                </li>
+              {% else %}
+                <li>
+                  <a href="{% url 'core:candidate_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'candidate_dashboard' %}active{% endif %}">
+                    <i class="bi bi-person-badge me-2" aria-hidden="true"></i>Candidate Dashboard
+                  </a>
+                </li>
+              {% endif %}
+
+              <li class="sidebar-section-label mt-3">Account</li>
+              <li>
+                <a href="{% url 'accounts:profile' %}" class="sidebar-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
+                  <i class="bi bi-person me-2" aria-hidden="true"></i>My Profile
+                </a>
+              </li>
+              <li>
+                <a href="{% url 'accounts:password_change' %}" class="sidebar-link {% if request.resolver_match.url_name == 'password_change' %}active{% endif %}">
+                  <i class="bi bi-key me-2" aria-hidden="true"></i>Change Password
+                </a>
+              </li>
+              {% if not is_super_admin %}
+                <li>
+                  <a href="{% url 'accounts:register_organization' %}" class="sidebar-link {% if request.resolver_match.url_name == 'register_organization' %}active{% endif %}">
+                    <i class="bi bi-plus-square me-2" aria-hidden="true"></i>New Organization
+                  </a>
+                </li>
+              {% endif %}
+            {% else %}
+              <li>
+                <a href="{% url 'core:home' %}" class="sidebar-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+                  <i class="bi bi-house me-2" aria-hidden="true"></i>Overview
+                </a>
+              </li>
+              <li>
+                <a href="{% url 'accounts:login' %}" class="sidebar-link {% if request.resolver_match.url_name == 'login' %}active{% endif %}">
+                  <i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>Sign In
+                </a>
+              </li>
+              <li>
+                <a href="{% url 'accounts:register_candidate' %}" class="sidebar-link {% if request.resolver_match.url_name == 'register_candidate' %}active{% endif %}">
+                  <i class="bi bi-person-check me-2" aria-hidden="true"></i>Candidate Registration
+                </a>
+              </li>
+              <li>
+                <a href="{% url 'accounts:register_organization' %}" class="sidebar-link {% if request.resolver_match.url_name == 'register_organization' %}active{% endif %}">
+                  <i class="bi bi-building-add me-2" aria-hidden="true"></i>Organization Registration
+                </a>
+              </li>
+            {% endif %}
+          </ul>
+        </nav>
+      </div>
     </aside>
 
     <div class="app-main-wrapper">
       <header class="app-topbar">
-        <div class="d-flex align-items-center justify-content-between w-100">
+        <div class="d-flex align-items-center justify-content-between w-100 gap-2 flex-wrap">
           <div class="topbar-context">
-            <span class="text-muted small">Phase 1 Foundation</span>
+            {% if user.is_authenticated %}
+              <span class="fw-medium text-dark">{{ user.full_name }}</span>
+              <span class="text-muted small ms-2">{{ user.email }}</span>
+            {% else %}
+              <span class="text-muted small">Multi-Tenant Recruitment &amp; Interview Platform</span>
+            {% endif %}
           </div>
-          <div class="topbar-actions">
-            <span class="status-pill status-neutral">Initial Setup</span>
+          <div class="topbar-actions d-flex align-items-center gap-2">
+            {% if user.is_authenticated %}
+              {% if is_super_admin %}
+                <span class="status-pill status-ready">Super Admin</span>
+              {% elif active_membership %}
+                <span class="status-pill status-ready">{{ active_membership.get_role_display }}</span>
+              {% else %}
+                <span class="status-pill status-neutral">Candidate</span>
+              {% endif %}
+              <form method="post" action="{% url 'accounts:logout' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Sign Out</button>
+              </form>
+            {% else %}
+              <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-navy">Sign In</a>
+            {% endif %}
           </div>
         </div>
       </header>
@@ -56,7 +193,7 @@
         {% if messages %}
           <div class="mb-3" aria-live="polite">
             {% for message in messages %}
-              <div class="alert alert-{{ message.tags|default:'info' }} mb-2" role="status">
+              <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} mb-2 py-2" role="status">
                 {{ message }}
               </div>
             {% endfor %}
@@ -73,6 +210,7 @@
     integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
     crossorigin="anonymous"
   ></script>
+  <script src="{% static 'js/main.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

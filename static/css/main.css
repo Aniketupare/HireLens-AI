@@ -11,6 +11,10 @@
   --hl-status-ready-fg: #135e29;
   --hl-status-pending-bg: #eef2f6;
   --hl-status-pending-fg: #3e4c59;
+  --hl-status-warn-bg: #fef3c7;
+  --hl-status-warn-fg: #92400e;
+  --hl-status-danger-bg: #fee2e2;
+  --hl-status-danger-fg: #991b1b;
 }
 
 body {
@@ -45,7 +49,7 @@ body {
 }
 
 .app-sidebar {
-  width: 248px;
+  width: 256px;
   flex-shrink: 0;
   background-color: var(--hl-navy-900);
   color: #ffffff;
@@ -68,11 +72,21 @@ body {
   letter-spacing: -0.01em;
 }
 
-.brand-subtitle {
+.brand-subtitle,
+.text-secondary-light {
   display: block;
   color: #cbd5e1;
   font-size: 0.75rem;
   margin-top: 0.15rem;
+}
+
+.sidebar-section-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9fb3c8;
+  padding: 0.25rem 0.75rem;
 }
 
 .sidebar-nav {
@@ -134,16 +148,17 @@ body {
 .panel {
   background-color: var(--hl-bg-surface);
   border: 1px solid var(--hl-border);
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 .panel-header {
   padding: 0.875rem 1.25rem;
   border-bottom: 1px solid var(--hl-border);
+  background-color: #fafbfc;
 }
 
 .panel-title {
-  font-size: 1rem;
+  font-size: 0.975rem;
   font-weight: 600;
   color: var(--hl-navy-900);
   margin: 0;
@@ -151,6 +166,18 @@ body {
 
 .panel-body {
   padding: 1.25rem;
+}
+
+.btn-navy {
+  background-color: var(--hl-navy-800);
+  border-color: var(--hl-navy-800);
+  color: #ffffff;
+}
+
+.btn-navy:hover {
+  background-color: var(--hl-navy-900);
+  border-color: var(--hl-navy-900);
+  color: #ffffff;
 }
 
 .status-pill {
@@ -170,6 +197,42 @@ body {
 .status-neutral {
   background-color: var(--hl-status-pending-bg);
   color: var(--hl-status-pending-fg);
+}
+
+.status-warn {
+  background-color: var(--hl-status-warn-bg);
+  color: var(--hl-status-warn-fg);
+}
+
+.status-danger {
+  background-color: var(--hl-status-danger-bg);
+  color: var(--hl-status-danger-fg);
+}
+
+.metric-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--hl-navy-900);
+}
+
+.metric-label {
+  font-size: 0.8rem;
+  color: var(--hl-text-muted);
+}
+
+.empty-state {
+  border: 1px dashed var(--hl-border);
+  border-radius: 4px;
+  padding: 1.25rem;
+  background-color: #fafbfc;
+}
+
+.auth-container {
+  max-width: 460px;
+}
+
+.auth-container-wide {
+  max-width: 680px;
 }
 
 @media (max-width: 767.98px) {

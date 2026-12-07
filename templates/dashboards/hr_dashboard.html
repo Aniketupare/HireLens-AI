@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}HR Dashboard | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div>
+    <h1 class="page-title">{{ organization.name }} &mdash; HR Workspace</h1>
+    <p class="page-subtitle mb-0">
+      Signed in as {{ membership.get_role_display }}.
+    </p>
+  </div>
+  {% if membership.is_senior_hr %}
+    <div class="d-flex gap-2">
+      <a href="{% url 'accounts:team_management' %}" class="btn btn-sm btn-navy">Invite Team Member</a>
+      <a href="{% url 'accounts:organization_settings' %}" class="btn btn-sm btn-outline-secondary">Organization Settings</a>
+    </div>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-4">
+    <div class="panel p-3">
+      <div class="metric-label">Active Workspace Members</div>
+      <div class="metric-value">{{ member_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-4">
+    <div class="panel p-3">
+      <div class="metric-label">Your Workspace Role</div>
+      <div class="h6 mb-0 mt-2 text-dark">{{ membership.get_role_display }}</div>
+    </div>
+  </div>
+  {% if membership.is_senior_hr %}
+    <div class="col-sm-6 col-lg-4">
+      <div class="panel p-3">
+        <div class="metric-label">Pending Invitations</div>
+        <div class="metric-value">{{ pending_invites_count }}</div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <section class="panel h-100" aria-labelledby="jobs-pipeline-heading">
+      <div class="panel-header">
+        <h2 id="jobs-pipeline-heading" class="panel-title">Job Postings &amp; Applications</h2>
+      </div>
+      <div class="panel-body">
+        <div class="empty-state">
+          <p class="fw-medium mb-1">No recruitment records yet</p>
+          <p class="small text-muted mb-0">
+            Job postings, bulk resume parsing, and applicant tracking will be available once the Recruitment module (Phase 3) is enabled.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="panel h-100" aria-labelledby="interviews-approvals-heading">
+      <div class="panel-header">
+        <h2 id="interviews-approvals-heading" class="panel-title">Upcoming Interviews &amp; Pending Approvals</h2>
+      </div>
+      <div class="panel-body">
+        <div class="empty-state">
+          <p class="fw-medium mb-1">No scheduled interviews or pending approvals</p>
+          <p class="small text-muted mb-0">
+            Human-led interview scheduling, evaluations, and HR feedback approvals will appear here in Phases 5 and 7.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

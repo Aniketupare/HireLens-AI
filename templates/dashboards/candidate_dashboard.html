@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Candidate Dashboard | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div>
+    <h1 class="page-title">Candidate Portal</h1>
+    <p class="page-subtitle mb-0">Welcome, {{ profile_user.full_name }}.</p>
+  </div>
+  <a href="{% url 'accounts:profile' %}" class="btn btn-sm btn-outline-secondary">Edit Profile</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <section class="panel h-100" aria-labelledby="my-applications-heading">
+      <div class="panel-header">
+        <h2 id="my-applications-heading" class="panel-title">My Applications</h2>
+      </div>
+      <div class="panel-body">
+        <div class="empty-state">
+          <p class="fw-medium mb-1">No applications submitted</p>
+          <p class="small text-muted mb-0">
+            Published job postings and your application history will appear here once Recruitment (Phase 3) is enabled.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="panel h-100" aria-labelledby="my-interviews-offers-heading">
+      <div class="panel-header">
+        <h2 id="my-interviews-offers-heading" class="panel-title">Upcoming Interviews &amp; Offers</h2>
+      </div>
+      <div class="panel-body">
+        <div class="empty-state">
+          <p class="fw-medium mb-1">No upcoming interviews or offers</p>
+          <p class="small text-muted mb-0">
+            Interview schedules, approved feedback, and digital offer letters will appear here in Phases 5, 7, and 8.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

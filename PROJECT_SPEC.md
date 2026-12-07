@@ -71,10 +71,10 @@ HireLens AI/
    - Shared timeline event emitter (`record_timeline_event()`).
    - Health check endpoint (`/health/`) and role-based dashboard dispatcher.
 2. **`accounts`**:
-   - Custom `User` model (`AbstractUser` with `ObjectIdAutoField`, email login support).
-   - Login, registration (candidate self-registration & organization onboarding), logout, password reset.
-   - `Organization` workspace model, `OrganizationMembership` (user + org + role + status), and token-based `Invitation` workflow for HR and Interviewers.
-   - Super Admin workspace oversight (view/toggle organizations and platform health).
+   - Custom `User` model (`AbstractBaseUser` + `PermissionsMixin` with `ObjectIdAutoField`, normalized email as `USERNAME_FIELD`).
+   - Login (with DB-backed `LoginAttempt` lockout protection), candidate & organization registration, POST-only logout, password reset/change, and profile management.
+   - `Organization` workspace model (`company_email`, `logo`, `slug`), `OrganizationMembership` (`senior_hr`, `hr`, `interviewer`), and single-use expiring `Invitation` workflow (with copyable invite links).
+   - Super Admin workspace & platform user oversight (activate/deactivate organizations and accounts).
 3. **`recruitment`**:
    - `JobPosting` CRUD, publish/pause/close lifecycle, required/preferred skills, interview round plan.
    - `CandidateProfile` (org-scoped) and `Application` (job-specific, supporting multiple historical applications per candidate).
@@ -113,31 +113,32 @@ HireLens AI/
 
 ## 4. User Roles & Permission Matrix
 
-Four distinct roles operate across the platform. Permissions are enforced on every backend view/endpoint, never solely in templates.
+Five distinct roles operate across the platform (one platform-level role, three organization-scoped roles, and the candidate role). Permissions are enforced on every backend view/endpoint, never solely in templates.
 
-| Capability / Module | Super Admin | HR / Org Admin | Interviewer | Candidate |
-| --- | --- | --- | --- | --- |
-| Platform-wide org list & status toggle | Yes | No | No | No |
-| Register / manage own Organization settings | Yes (all) | Yes (own org) | No | No |
-| Invite HR / Interviewer members | Yes (any org) | Yes (own org) | No | No |
-| Create / edit / close Job Postings | No (read-only audit) | Yes (own org) | View assigned | View published |
-| Browse public jobs & submit Application | No | No | No | Yes |
-| Bulk upload / parse Resumes | No | Yes (own org) | No | Own resume only |
-| Run AI Resume Search / Candidate Comparison | No | Yes (own org) | No | No |
-| Shortlist / manage Talent Pool | No | Yes (own org) | No | No |
-| View Candidate Full Org History / Reapplications | No | Yes (own org) | Assigned context only | Own applications |
-| Trigger / view GitHub Analysis | No | Yes (own org) | Assigned candidates | Own analysis summary (if shared/public) |
-| Build Interview Templates & Rounds | No | Yes (own org) | View/suggest | No |
-| Schedule / Reschedule / Cancel Interviews | No | Yes (own org) | View assigned | View own |
-| Provision Daily.co Room & Join Interview | No | Yes (own org) | Assigned interviews | Own interviews |
-| Use AI Interview & Follow-up Suggestions | No | Yes (own org) | Assigned interviews | No |
-| Submit Interview Notes & Recommendation + Reason | No | View / comment | Assigned interviews | No |
-| Request Interviewer Clarification | No | Yes (own org) | Respond to own | No |
-| Edit & Approve Candidate Feedback | No | Yes (own org) | No | View approved only |
-| Final Hiring Decision (Select / Reject) | No | Yes (own org) | No | View own status |
-| Submit / Review Candidate Appeal | No | Review (own org) | Read-only context | Submit (own rejected app) |
-| Create Offer, Generate PDF & Verify Joining Docs | No | Yes (own org) | No | Accept/Decline & Upload Docs |
-| View In-App Notifications | Yes (platform) | Yes (own org) | Yes (own) | Yes (own) |
+| Capability / Module | Super Admin | Senior HR / Org Admin | HR | Interviewer | Candidate |
+| --- | --- | --- | --- | --- | --- |
+| Platform-wide org list & status toggle | Yes | No | No | No | No |
+| Platform-wide user activation toggle | Yes | No | No | No | No |
+| Manage own Organization settings & logo | No (status toggle only) | Yes (own org) | No | No | No |
+| Invite / manage Senior HR, HR & Interviewer members | No | Yes (own org) | No | No | No |
+| Create / edit / close Job Postings | No | Yes (own org) | Yes (own org) | View assigned | View published |
+| Browse public jobs & submit Application | No | No | No | No | Yes |
+| Bulk upload / parse Resumes | No | Yes (own org) | Yes (own org) | No | Own resume only |
+| Run AI Resume Search / Candidate Comparison | No | Yes (own org) | Yes (own org) | No | No |
+| Shortlist / manage Talent Pool | No | Yes (own org) | Yes (own org) | No | No |
+| View Candidate Full Org History / Reapplications | No | Yes (own org) | Authorized records | Assigned context only | Own applications |
+| Trigger / view GitHub Analysis | No | Yes (own org) | Yes (own org) | Assigned candidates | Own analysis summary |
+| Build Interview Templates & Rounds | No | Yes (own org) | Yes (own org) | View/suggest | No |
+| Schedule / Reschedule / Cancel Interviews | No | Yes (own org) | Yes (own org) | View assigned | View own |
+| Provision Daily.co Room & Join Interview | No | Yes (own org) | Yes (own org) | Assigned interviews | Own interviews |
+| Use AI Interview & Follow-up Suggestions | No | Yes (own org) | Yes (own org) | Assigned interviews | No |
+| Submit Interview Notes & Recommendation + Reason | No | View / comment | View / comment | Assigned interviews | No |
+| Request Interviewer Clarification | No | Yes (own org) | Yes (own org) | Respond to own | No |
+| Edit & Approve Candidate Feedback | No | Yes (own org) | Draft / review | No | View approved only |
+| Final Hiring Decision (Select / Reject) | No | Yes (own org) | No | No | View own status |
+| Submit / Review Candidate Appeal | No | Review (own org) | View | Read-only context | Submit (own rejected app) |
+| Create Offer, Generate PDF & Verify Joining Docs | No | Yes (own org) | Yes (own org) | No | Accept/Decline & Upload Docs |
+| View In-App Notifications | Yes (platform) | Yes (own org) | Yes (own org) | Yes (own) | Yes (own) |
 
 ### Multi-Tenant Isolation Rules
 

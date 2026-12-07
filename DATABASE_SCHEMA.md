@@ -40,49 +40,62 @@ erDiagram
 ### App: `accounts`
 
 #### 1. `accounts_user` (Collection: `accounts_user`)
-Extends `django.contrib.auth.models.AbstractUser` with `ObjectIdAutoField`.
+Extends `AbstractBaseUser` and `PermissionsMixin` with `ObjectIdAutoField` and email-based authentication (`USERNAME_FIELD = "email"`).
 - `id` (`ObjectIdAutoField`, PK)
-- `username` (`CharField`, unique)
-- `email` (`EmailField`, unique, indexed)
+- `email` (`EmailField`, unique, normalized lowercase)
+- `full_name` (`CharField`, max 150)
 - `password` (`CharField`)
-- `first_name`, `last_name` (`CharField`)
-- `platform_role` (`CharField`: `super_admin` | `standard`, default `standard`)
 - `phone` (`CharField`, optional)
 - `timezone` (`CharField`, default `"UTC"`)
-- `is_active`, `is_staff`, `is_superuser`, `date_joined`, `last_login`
+- `platform_role` (`CharField`: `super_admin` | `standard`, default `standard`)
+- `is_active`, `is_staff`, `is_superuser` (`BooleanField`)
+- `created_at`, `updated_at`, `last_login` (`DateTimeField`)
 
 #### 2. `accounts_organization` (Collection: `accounts_organization`)
 - `id` (`ObjectIdAutoField`, PK)
 - `name` (`CharField`, max 150)
 - `slug` (`SlugField`, unique, indexed)
-- `industry` (`CharField`, optional)
+- `company_email` (`EmailField`)
 - `website` (`URLField`, optional)
+- `industry` (`CharField`, optional)
 - `description` (`TextField`, optional)
+- `logo` (`ImageField`, optional, `upload_to="org_logos/"`)
 - `is_active` (`BooleanField`, default `True`)
 - `created_by` (`ForeignKey(User)`)
 - `created_at`, `updated_at` (`DateTimeField`)
+- **Indexes:** `(is_active, name)`
 
 #### 3. `accounts_organizationmembership` (Collection: `accounts_organizationmembership`)
 - `id` (`ObjectIdAutoField`, PK)
 - `organization` (`ForeignKey(Organization)`)
 - `user` (`ForeignKey(User)`)
-- `role` (`CharField`: `hr_admin` | `interviewer`)
+- `role` (`CharField`: `senior_hr` | `hr` | `interviewer`)
 - `title` (`CharField`, optional, e.g., `"Senior Backend Engineer"`)
 - `is_active` (`BooleanField`, default `True`)
 - `joined_at` (`DateTimeField`)
-- **Indexes:** Unique compound `(organization, user)`, `(organization, role, is_active)`
+- **Indexes:** Unique constraint `(organization, user)`, `(organization, role, is_active)`, `(user, is_active)`
 
 #### 4. `accounts_invitation` (Collection: `accounts_invitation`)
 - `id` (`ObjectIdAutoField`, PK)
 - `organization` (`ForeignKey(Organization)`)
 - `email` (`EmailField`)
-- `role` (`CharField`: `hr_admin` | `interviewer`)
+- `role` (`CharField`: `senior_hr` | `hr` | `interviewer`)
 - `token` (`CharField`, unique, indexed)
 - `invited_by` (`ForeignKey(User)`)
 - `status` (`CharField`: `pending` | `accepted` | `revoked` | `expired`)
 - `expires_at` (`DateTimeField`)
+- `accepted_by` (`ForeignKey(User)`, null=True)
 - `accepted_at` (`DateTimeField`, null=True)
 - `created_at` (`DateTimeField`)
+- **Indexes:** `(organization, status, created_at)`, `(email, status)`
+
+#### 5. `accounts_loginattempt` (Collection: `accounts_loginattempt`)
+- `id` (`ObjectIdAutoField`, PK)
+- `identifier` (`CharField`, unique — normalized `email|ip`)
+- `failed_count` (`PositiveSmallIntegerField`)
+- `window_started_at` (`DateTimeField`)
+- `locked_until` (`DateTimeField`, null=True)
+- `updated_at` (`DateTimeField`)
 
 ---
 

@@ -18,15 +18,16 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ---
 
-## Phase 2: Authentication, Multi-Tenant Workspaces & RBAC
+## Phase 2: Authentication, Multi-Tenant Workspaces & RBAC (Implemented — Atlas .env Pending)
 
-- [ ] Implement `accounts` app: custom `User` model (`AbstractUser` + `ObjectIdAutoField`)
-- [ ] Implement login, registration, logout, and password reset views & templates
-- [ ] Implement `Organization` workspace creation and `OrganizationMembership`
-- [ ] Implement token-based HR & Interviewer `Invitation` flow and email/link acceptance
-- [ ] Implement active-organization switching and backend `@role_required` / `TenantScopeMixin` in `core`
-- [ ] Implement Super Admin workspace management view and initial RBAC/isolation tests
-- [ ] Verify `migrate` against MongoDB Atlas and run Phase 2 tests
+- [x] Implement `accounts` app: custom `User` model (`AbstractBaseUser` + `PermissionsMixin` + `ObjectIdAutoField` + normalized email auth)
+- [x] Implement login (with `LoginAttempt` lockout), candidate & organization registration, POST logout, profile, password change, and password reset views & templates
+- [x] Implement `Organization` workspace creation, settings, optional logo, and `OrganizationMembership` (`senior_hr`, `hr`, `interviewer`)
+- [x] Implement single-use token-based `Invitation` flow with expiry, revoke, and copyable invite links
+- [x] Implement active-organization switching, `ActiveOrganizationMiddleware`, and backend `@org_role_required` / `@super_admin_required` / `scope_to_organization` helpers in `core`
+- [x] Implement Super Admin workspace/user management and role-specific dashboard shells
+- [x] Run Django system checks, migration checks, and full 20-test integration suite on separate MongoDB test database (`hirelens_ai_test`)
+- [ ] Run initial `migrate` and `createsuperuser` against MongoDB Atlas once `.env` credentials are configured
 
 ---
 
