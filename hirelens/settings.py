@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "core.apps.CoreConfig",
     "accounts.apps.AccountsConfig",
     "recruitment.apps.RecruitmentConfig",
+    "github_analyzer.apps.GithubAnalyzerConfig",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -181,6 +182,10 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 DAILY_API_KEY = os.getenv("DAILY_API_KEY", "")
 DAILY_API_BASE_URL = os.getenv("DAILY_API_BASE_URL", "https://api.daily.co/v1")
 GITHUB_API_TOKEN = os.getenv("GITHUB_API_TOKEN", "")
+GITHUB_API_BASE_URL = os.getenv("GITHUB_API_BASE_URL", "https://api.github.com")
+GITHUB_REQUEST_TIMEOUT_SECONDS = int(os.getenv("GITHUB_REQUEST_TIMEOUT_SECONDS", "8"))
+GITHUB_COMMIT_WINDOW_DAYS = int(os.getenv("GITHUB_COMMIT_WINDOW_DAYS", "90"))
+GITHUB_REFRESH_COOLDOWN_SECONDS = int(os.getenv("GITHUB_REFRESH_COOLDOWN_SECONDS", "60"))
 
 # Production HTTPS / proxy hardening (Render terminates TLS at proxy)
 if not DEBUG:

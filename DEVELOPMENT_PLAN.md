@@ -43,14 +43,15 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ---
 
-## Phase 4: GitHub Repository & Code Quality Analysis
+## Phase 4: GitHub Repository & Code Quality Analysis (Completed)
 
-- [ ] Implement `github_analyzer` app: GitHub REST API client (`requests`) with rate-limit handling
-- [ ] Implement language distribution, commit activity, and README/documentation inspection
-- [ ] Implement Python code quality analysis using `radon` (complexity, maintainability) and stdlib `ast`
-- [ ] Implement explainable resume-vs-GitHub skill verification and neutral handling of missing/private GitHub profiles
-- [ ] Integrate GitHub analysis history into candidate detail view and `CandidateTimelineEvent`
-- [ ] Write mocked unit tests covering analyzed, missing-username, empty-repo, and rate-limited states
+- [x] Implement `github_analyzer` app: GitHub REST API client (`requests`) with optional `GITHUB_API_TOKEN`, timeouts, 60s refresh cooldown, and graceful rate-limit/error handling
+- [x] Enforce strict repository caps (max 10 public repos prioritizing original non-forks, 90-day commit window, max 20 files <=100 KB each) and distinguish fork vs. original repos
+- [x] Implement Python static analysis (`ast` + `radon` complexity/maintainability/docstrings) separated cleanly from non-Python structural line metrics
+- [x] Implement technology & framework detection distinguishing source code, dependency manifests, and README mentions
+- [x] Implement alias-based resume-vs-GitHub skill verification (`Repository evidence found`, `Partial evidence`, `Not verified`, `Analysis unavailable`), numerator/denominator coverage (`N/A` fallback), and neutral missing-GitHub handling
+- [x] Integrate HR & Candidate GitHub reports and `GITHUB_ANALYZED` `CandidateTimelineEvent` history logging
+- [x] Write comprehensive offline mocked unit & RBAC/isolation tests and verify full suite
 
 ---
 

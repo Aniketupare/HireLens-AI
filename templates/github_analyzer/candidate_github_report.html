@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}My GitHub Evidence | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">My GitHub Skill Evidence</h1>
+    <p class="page-subtitle mb-0">Preview public repository analysis for your candidate profile.</p>
+  </div>
+  <a href="{% url 'recruitment:candidate_profile_edit' %}" class="btn btn-sm btn-outline-secondary">Back to Profile &amp; Resume</a>
+</div>
+
+<section class="panel p-3 mb-3" aria-labelledby="cand-gh-trigger-heading">
+  <h2 id="cand-gh-trigger-heading" class="visually-hidden">Analyze my GitHub profile</h2>
+  <form method="post" action="{% url 'github_analyzer:candidate_trigger_github_analysis' %}" class="row g-2 align-items-end">
+    {% csrf_token %}
+    <div class="col-md-8">
+      <label for="{{ trigger_form.github_input.id_for_label }}" class="form-label small fw-medium mb-1">
+        {{ trigger_form.github_input.label }}
+      </label>
+      {{ trigger_form.github_input }}
+    </div>
+    <div class="col-md-4">
+      <button type="submit" class="btn btn-sm btn-navy">
+        {% if analysis %}Refresh Analysis{% else %}Analyze My GitHub{% endif %}
+      </button>
+    </div>
+  </form>
+</section>
+
+{% include "github_analyzer/_report_body.html" %}
+{% endblock %}

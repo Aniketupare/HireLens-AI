@@ -53,6 +53,37 @@
       </div>
     </section>
 
+    <section class="panel mb-3" aria-labelledby="cand-github-heading">
+      <div class="panel-header d-flex align-items-center justify-content-between">
+        <h2 id="cand-github-heading" class="panel-title">GitHub Skill Evidence</h2>
+        <a href="{% url 'github_analyzer:candidate_github_report' %}" class="small">View report</a>
+      </div>
+      <div class="panel-body">
+        <form method="post" action="{% url 'github_analyzer:candidate_trigger_github_analysis' %}" class="mb-2">
+          {% csrf_token %}
+          <div class="mb-2">
+            <label for="{{ github_form.github_input.id_for_label }}" class="form-label small fw-medium mb-1">
+              GitHub username or URL
+            </label>
+            {{ github_form.github_input }}
+          </div>
+          <button type="submit" class="btn btn-sm btn-navy">
+            {% if latest_github %}Refresh GitHub Analysis{% else %}Analyze My GitHub{% endif %}
+          </button>
+        </form>
+        {% if latest_github %}
+          <p class="small text-muted mb-0">
+            Last run: {{ latest_github.get_availability_status_display }} &bull;
+            Evidence indicator: {{ latest_github.skill_coverage.display_value|default:"N/A" }}
+          </p>
+        {% else %}
+          <p class="small text-muted mb-0">
+            Optional: preview how your public repositories verify skills listed on your profile.
+          </p>
+        {% endif %}
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="cand-resume-history-heading">
       <div class="panel-header">
         <h2 id="cand-resume-history-heading" class="panel-title">Saved Resume Versions</h2>

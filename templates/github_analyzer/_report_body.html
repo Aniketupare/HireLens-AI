@@ -1,0 +1,329 @@
+{% if analysis %}
+  <div class="alert alert-secondary py-2 small mb-3" role="status">
+    <strong>Advisory Notice:</strong> {{ analysis.neutral_notice }}
+  </div>
+
+  {% if analysis.status_message %}
+    <p class="small text-muted mb-3">
+      <strong>Last Run ({{ analysis.created_at|date:"Y-m-d H:i" }} UTC):</strong>
+      {{ analysis.status_message }}
+    </p>
+  {% endif %}
+
+  <!-- Summary Metrics -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+      <div class="panel p-3 h-100">
+        <div class="metric-label">Resume Skill Evidence Coverage</div>
+        <div class="metric-value">{{ analysis.skill_coverage.display_value|default:"N/A" }}</div>
+        <div class="small text-muted mt-1">{{ analysis.skill_coverage.explanation }}</div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="panel p-3 h-100">
+        <div class="metric-label">Analyzed Public Repositories</div>
+        <div class="metric-value">{{ analysis.coverage_limitations.analyzed_repos_count|default:"0" }}</div>
+        <div class="small text-muted mt-1">
+          {{ analysis.coverage_limitations.original_repos_count|default:"0" }} original &bull;
+          {{ analysis.coverage_limitations.fork_repos_count|default:"0" }} fork{{ analysis.coverage_limitations.fork_repos_count|default:0|pluralize }}
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="panel p-3 h-100">
+        <div class="metric-label">Analyzed Source Files</div>
+        <div class="metric-value">{{ analysis.code_quality_summary.analyzed_file_count|default:"0" }}</div>
+        <div class="small text-muted mt-1">
+          {{ analysis.code_quality_summary.python_file_count|default:"0" }} Python &bull;
+          {{ analysis.code_quality_summary.non_python_file_count|default:"0" }} non-Python
+        </div>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="panel p-3 h-100">
+        <div class="metric-label">Docs &amp; Test Presence</div>
+        <div class="h6 mb-1 mt-1">
+          README: {{ analysis.code_quality_summary.documentation_repos_count|default:"0" }} / {{ analysis.coverage_limitations.analyzed_repos_count|default:"0" }}
+        </div>
+        <div class="small text-muted">
+          Test files detected: {{ analysis.code_quality_summary.test_repos_count|default:"0" }} repo{{ analysis.code_quality_summary.test_repos_count|default:0|pluralize }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub Profile Summary -->
+  {% if analysis.profile_summary %}
+    <section class="panel mb-3" aria-labelledby="gh-profile-heading">
+      <div class="panel-header">
+        <h2 id="gh-profile-heading" class="panel-title">Public GitHub Profile</h2>
+      </div>
+      <div class="panel-body">
+        <div class="d-flex flex-wrap align-items-center gap-3 small">
+          {% if analysis.profile_summary.avatar_url %}
+            <img
+              src="{{ analysis.profile_summary.avatar_url }}"
+              alt="{{ analysis.profile_summary.username }} avatar"
+              width="48"
+              height="48"
+              class="rounded-1 border"
+            >
+          {% endif %}
+          <div>
+            <div class="fw-semibold">
+              {{ analysis.profile_summary.display_name }}
+              (<a href="{{ analysis.profile_summary.profile_url }}" target="_blank" rel="noopener noreferrer">@{{ analysis.profile_summary.username }}</a>)
+            </div>
+            {% if analysis.profile_summary.bio %}
+              <div class="text-body-secondary">{{ analysis.profile_summary.bio }}</div>
+            {% endif %}
+            <div class="text-muted">
+              Public repositories listed on profile: {{ analysis.profile_summary.public_repos_count }}
+              {% if analysis.profile_summary.account_created_at %}
+                &bull; Account created: {{ analysis.profile_summary.account_created_at|slice:":10" }}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- Resume vs GitHub Skill Verification -->
+  <section class="panel mb-3" aria-labelledby="gh-skill-verif-heading">
+    <div class="panel-header">
+      <h2 id="gh-skill-verif-heading" class="panel-title">Resume vs. GitHub Skill Verification</h2>
+    </div>
+    <div class="panel-body p-0">
+      {% if analysis.skill_verification %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <caption class="visually-hidden">Resume skills compared with GitHub evidence</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="ps-3">Resume Skill</th>
+                <th scope="col">Evidence Status</th>
+                <th scope="col">Matching Repository</th>
+                <th scope="col">Evidence Source</th>
+                <th scope="col" class="pe-3">Explanation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in analysis.skill_verification %}
+                <tr>
+                  <td class="ps-3 fw-medium small">{{ row.skill }}</td>
+                  <td>
+                    <span class="status-pill {% if row.evidence_status == 'Repository evidence found' %}status-ready{% elif row.evidence_status == 'Partial evidence' %}status-warn{% else %}status-neutral{% endif %}">
+                      {{ row.evidence_status }}
+                    </span>
+                  </td>
+                  <td class="small">{{ row.matching_repositories|join:", "|default:"-" }}</td>
+                  <td class="small">{{ row.evidence_source }}</td>
+                  <td class="pe-3 small text-muted">{{ row.explanation }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-3 small text-muted">No technical skills listed on the candidate profile/resume to compare.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="row g-3 mb-3">
+    <!-- Language Distribution -->
+    <div class="col-lg-5">
+      <section class="panel h-100" aria-labelledby="gh-langs-heading">
+        <div class="panel-header">
+          <h2 id="gh-langs-heading" class="panel-title">Repository Language Distribution</h2>
+        </div>
+        <div class="panel-body">
+          {% if analysis.languages_distribution %}
+            <ul class="list-unstyled mb-0 small">
+              {% for lang, stats in analysis.languages_distribution.items %}
+                <li class="d-flex justify-content-between py-1 border-bottom">
+                  <span class="fw-medium">{{ lang }}</span>
+                  <span class="text-muted">{{ stats.percent }}% ({{ stats.bytes }} bytes)</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="small text-muted mb-0">No language byte metrics detected.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <!-- Static Code Quality Summary -->
+    <div class="col-lg-7">
+      <section class="panel h-100" aria-labelledby="gh-quality-heading">
+        <div class="panel-header">
+          <h2 id="gh-quality-heading" class="panel-title">Static Code Quality &amp; Structural Metrics</h2>
+        </div>
+        <div class="panel-body small">
+          {% if analysis.code_quality_summary.python_file_count %}
+            <h3 class="h6">Python Static Analysis (AST &amp; Radon)</h3>
+            <dl class="row mb-3">
+              <dt class="col-sm-5 text-muted">Python Files Analyzed</dt>
+              <dd class="col-sm-7">
+                {{ analysis.code_quality_summary.python_file_count }}
+                ({{ analysis.code_quality_summary.python_metrics.syntax_valid_files }} valid,
+                {{ analysis.code_quality_summary.python_metrics.syntax_error_files }} syntax error)
+              </dd>
+              <dt class="col-sm-5 text-muted">Lines of Code (Python)</dt>
+              <dd class="col-sm-7">{{ analysis.code_quality_summary.python_metrics.total_loc }}</dd>
+              <dt class="col-sm-5 text-muted">Functions / Classes</dt>
+              <dd class="col-sm-7">
+                {{ analysis.code_quality_summary.python_metrics.total_functions }} functions &bull;
+                {{ analysis.code_quality_summary.python_metrics.total_classes }} classes
+              </dd>
+              <dt class="col-sm-5 text-muted">Avg Cyclomatic Complexity</dt>
+              <dd class="col-sm-7">{{ analysis.code_quality_summary.python_metrics.avg_complexity|default:"N/A" }}</dd>
+              <dt class="col-sm-5 text-muted">Avg Maintainability Index</dt>
+              <dd class="col-sm-7">{{ analysis.code_quality_summary.python_metrics.avg_maintainability_index|default:"N/A" }}</dd>
+              <dt class="col-sm-5 text-muted">Docstring Presence</dt>
+              <dd class="col-sm-7">
+                {% if analysis.code_quality_summary.python_metrics.docstring_coverage_percent != None %}
+                  {{ analysis.code_quality_summary.python_metrics.docstring_coverage_percent }}% of modules/classes/functions
+                {% else %}
+                  N/A
+                {% endif %}
+              </dd>
+            </dl>
+          {% else %}
+            <p class="text-muted mb-2">No eligible Python source files (&le;100 KB) were analyzed.</p>
+          {% endif %}
+
+          {% if analysis.code_quality_summary.non_python_file_count %}
+            <h3 class="h6">Non-Python Structural Metrics</h3>
+            <p class="mb-2">
+              {{ analysis.code_quality_summary.non_python_file_count }} file{{ analysis.code_quality_summary.non_python_file_count|pluralize }}
+              ({{ analysis.code_quality_summary.non_python_structural.languages|join:", " }}) &bull;
+              {{ analysis.code_quality_summary.non_python_structural.total_loc }} total lines.
+              <span class="text-muted">{{ analysis.code_quality_summary.non_python_structural.note }}</span>
+            </p>
+          {% endif %}
+
+          <div class="text-muted">
+            <strong>Test Coverage:</strong> {{ analysis.code_quality_summary.measured_test_coverage|default:"Not measured" }}
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Detected Technologies Distinguishing Evidence Tiers -->
+  {% if analysis.detected_technologies %}
+    <section class="panel mb-3" aria-labelledby="gh-tech-heading">
+      <div class="panel-header">
+        <h2 id="gh-tech-heading" class="panel-title">Detected Technologies &amp; Evidence Sources</h2>
+      </div>
+      <div class="panel-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <caption class="visually-hidden">Detected technologies and supporting repository references</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="ps-3">Technology</th>
+                <th scope="col">Evidence Source</th>
+                <th scope="col">Repository</th>
+                <th scope="col">File</th>
+                <th scope="col" class="pe-3">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in analysis.detected_technologies %}
+                <tr>
+                  <td class="ps-3 small fw-medium">{{ item.technology }}</td>
+                  <td class="small">{{ item.evidence_source }}</td>
+                  <td class="small">{{ item.repository }}</td>
+                  <td class="small"><code>{{ item.file_path }}</code></td>
+                  <td class="pe-3 small text-muted">{{ item.note }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- Analyzed Repositories -->
+  {% if analysis.repositories %}
+    <section class="panel mb-3" aria-labelledby="gh-repos-heading">
+      <div class="panel-header">
+        <h2 id="gh-repos-heading" class="panel-title">Analyzed Public Repositories ({{ analysis.repositories|length }})</h2>
+      </div>
+      <div class="panel-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <caption class="visually-hidden">Public repositories analyzed</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="ps-3">Repository</th>
+                <th scope="col">Origin</th>
+                <th scope="col">Primary Language</th>
+                <th scope="col">Commits (90d)</th>
+                <th scope="col">Docs / Tests</th>
+                <th scope="col" class="pe-3">Last Pushed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for repo in analysis.repositories %}
+                <tr>
+                  <td class="ps-3">
+                    <a href="{{ repo.url }}" target="_blank" rel="noopener noreferrer" class="fw-medium small">{{ repo.name }}</a>
+                    {% if repo.description %}
+                      <div class="small text-muted">{{ repo.description|truncatechars:90 }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="small">
+                    {% if repo.is_fork %}
+                      <span class="status-pill status-warn">Fork</span>
+                    {% else %}
+                      <span class="status-pill status-ready">Original</span>
+                    {% endif %}
+                    {% if repo.is_archived %}
+                      <span class="status-pill status-neutral ms-1">Archived</span>
+                    {% endif %}
+                  </td>
+                  <td class="small">{{ repo.primary_language }}</td>
+                  <td class="small">{{ repo.recent_commits_90d }}</td>
+                  <td class="small">
+                    README: {% if repo.has_readme %}Yes{% else %}No{% endif %} &bull;
+                    Tests: {% if repo.has_tests %}Yes{% else %}No{% endif %}
+                  </td>
+                  <td class="pe-3 small text-muted">{{ repo.pushed_at|slice:":10"|default:"-" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- Coverage & Limitations -->
+  <section class="panel" aria-labelledby="gh-limits-heading">
+    <div class="panel-header">
+      <h2 id="gh-limits-heading" class="panel-title">Analysis Coverage &amp; Limitations</h2>
+    </div>
+    <div class="panel-body small text-muted">
+      <ul class="mb-0 ps-3">
+        <li>Repository cap: up to {{ analysis.coverage_limitations.max_repos }} public repositories (prioritizing recently pushed non-forks).</li>
+        <li>Source file cap: up to {{ analysis.coverage_limitations.max_source_files }} files across selected repositories, max {{ analysis.coverage_limitations.max_file_kb }} KB per file.</li>
+        <li>Commit window inspected: last {{ analysis.coverage_limitations.commit_window_days }} days.</li>
+        <li>{{ analysis.coverage_limitations.notes }}</li>
+      </ul>
+    </div>
+  </section>
+{% else %}
+  <div class="empty-state">
+    <p class="fw-medium mb-1">No GitHub analysis has been run yet</p>
+    <p class="small text-muted mb-0">
+      Enter a GitHub username or profile URL above to run an advisory static analysis.
+      Missing GitHub profiles are never treated negatively.
+    </p>
+  </div>
+{% endif %}

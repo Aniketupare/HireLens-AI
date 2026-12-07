@@ -81,10 +81,9 @@ HireLens AI/
    - Single and bulk (max 10 files, max 5 MB) PDF/DOCX `ResumeDocument` upload in protected non-public storage (`PROTECTED_UPLOADS_ROOT`), SHA-256 duplicate fingerprinting, deterministic parsing via `PyMuPDF` and `python-docx`, explicit confirmation flags for unextracted fields, and version history.
    - `JobApplication` ATS tracking (11 statuses implemented; Phase 3 transitions active), deterministic skill-overlap calculation, shortlisting, side-by-side factual candidate comparison, confidential `InternalNote`s, and append-only immutable `CandidateTimelineEvent` audit history.
 4. **`github_analyzer`**:
-   - Public GitHub profile/repository fetcher via GitHub REST API.
-   - Language breakdown, commit recency/frequency metrics, repository documentation checks.
-   - Python repository code analysis using `radon` (cyclomatic complexity, maintainability index) and Python `ast` (functions/classes/docstrings/type-hint signals).
-   - Explainable resume-vs-GitHub skill verification with neutral handling when no GitHub profile or public repos exist.
+   - Public GitHub REST API v3 client (`requests`, optional server-side `GITHUB_API_TOKEN`) normalizing usernames/URLs and enforcing strict limits (max 10 public repos prioritizing recently updated non-forks, 90-day commit window, max 20 source files <=100 KB each, 8s HTTP timeout, 60s refresh cooldown).
+   - Language distribution, commit activity, fork vs. original distinction, README/test/manifest detection, and static analysis using `radon` + Python `ast` for Python files vs. structural line metrics only for non-Python files (never executing candidate code or fabricating test coverage).
+   - Explainable resume-vs-GitHub skill verification with alias matching (`JS`, `TS`, `NodeJS`, `Mongo`, `Postgres`), explicit evidence tiers (`Source code`, `Dependency manifest`, `README mention`), numerator/denominator coverage (`N/A` when insufficient), and neutral handling of missing/private GitHub evidence.
 5. **`interviews`**:
    - `InterviewTemplate` (custom structured question & rubric blocks).
    - `InterviewRound` definitions per job and per application.

@@ -203,22 +203,27 @@ Append-only immutable audit history for candidate search and compliance.
 
 ### App: `github_analyzer`
 
-#### 10. `github_analyzer_githubanalysis` (Collection: `github_analyzer_githubanalysis`)
+#### 13. `github_analyzer_githubanalysis` (Collection: `github_analyzer_githubanalysis`)
 - `id` (`ObjectIdAutoField`, PK)
-- `organization` (`ForeignKey(Organization)`, indexed)
-- `candidate_profile` (`ForeignKey(CandidateProfile)`)
-- `application` (`ForeignKey(Application)`, null=True)
+- `organization` (`ForeignKey(Organization)`, null=True — set for org-scoped HR analyses, null for candidate self-analysis)
+- `candidate_profile` (`ForeignKey(CandidateProfile)`, null=True)
+- `personal_profile` (`ForeignKey(CandidatePersonalProfile)`, null=True)
+- `triggered_by` (`ForeignKey(User)`, null=True)
 - `github_username` (`CharField`, max 100, blank=True)
+- `normalized_profile_url` (`URLField`, blank=True)
 - `availability_status` (`CharField`: `analyzed` | `no_username` | `not_found` | `no_public_repos` | `rate_limited` | `error`)
-- `neutral_notice` (`CharField` — explicit reminder that missing GitHub evidence does not imply dishonesty)
-- `profile_summary` (`JSONField`, default=dict — public_repos, followers, account_created_at)
-- `languages_breakdown` (`JSONField`, default=dict — language bytes / repo count)
-- `commit_activity` (`JSONField`, default=dict — recent commits, active repos, consistency window)
-- `code_quality_metrics` (`EmbeddedModelArrayField(RepoQualityMetric)` — repo_name, radon_avg_complexity, radon_maintainability_index, ast_function_count, ast_docstring_coverage, readme_present)
-- `skill_verification` (`EmbeddedModelArrayField(SkillEvidenceItem)` — skill_name, claimed_in_resume, github_status `verified|partial|not_observed`, evidence_notes)
-- `analyzed_by` (`ForeignKey(User)`, null=True)
+- `status_message` (`TextField`, blank=True)
+- `neutral_notice` (`CharField` — explicit disclaimer that missing GitHub evidence does not imply dishonesty)
+- `profile_summary` (`JSONField` — username, url, display_name, avatar_url, bio, public_repos_count, account_created_at)
+- `repositories` (`JSONField` — up to 10 analyzed public repos with fork/archived flags, 90-day commit counts, README/test/manifest indicators)
+- `languages_distribution` (`JSONField` — language bytes and percentage)
+- `detected_technologies` (`JSONField` — distinguishing `Source code`, `Dependency manifest`, and `README mention` evidence)
+- `code_quality_summary` (`JSONField` — Python AST/Radon metrics separated from non-Python structural metrics; measured test coverage marked `Not measured`)
+- `skill_verification` (`JSONField` — per-skill status `Repository evidence found` | `Partial evidence` | `Not verified` | `Analysis unavailable`)
+- `skill_coverage` (`JSONField` — numerator, denominator, percentage, `display_value`, explanation)
+- `coverage_limitations` (`JSONField` — enforced limits & partial-rate-limit flag)
 - `created_at` (`DateTimeField`)
-- **Indexes:** `(organization, candidate_profile, created_at)`, `(organization, application)`
+- **Indexes:** `(organization, candidate_profile, created_at)`, `(personal_profile, created_at)`, `(github_username, created_at)`
 
 ---
 

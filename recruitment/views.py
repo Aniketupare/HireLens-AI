@@ -11,6 +11,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import OrganizationMembership
+from github_analyzer.forms import GitHubAnalysisTriggerForm
+from github_analyzer.models import GitHubAnalysis
 from core.permissions import (
     candidate_access_required,
     get_org_object_or_404,
@@ -488,6 +490,11 @@ def hr_candidate_detail(request, candidate_id):
     internal_notes = InternalNote.objects.filter(
         organization=org, candidate_profile=candidate
     ).order_by("-created_at")
+    latest_github = (
+        GitHubAnalysis.objects.filter(organization=org, candidate_profile=candidate)
+        .order_by("-created_at")
+        .first()
+    )
 
     return render(
         request,
@@ -503,6 +510,10 @@ def hr_candidate_detail(request, candidate_id):
             "internal_notes": internal_notes,
             "note_form": InternalNoteForm(),
             "resume_upload_form": SingleResumeUploadForm(),
+            "latest_github": latest_github,
+            "github_form": GitHubAnalysisTriggerForm(
+                initial={"github_input": candidate.github_url}
+            ),
         },
     )
 
@@ -927,6 +938,13 @@ def candidate_profile_edit(request):
     resumes = ResumeDocument.objects.filter(
         personal_profile=personal_profile, organization__isnull=True
     ).order_by("-version_number")
+    latest_github = (
+        GitHubAnalysis.objects.filter(
+            personal_profile=personal_profile, organization__isnull=True
+        )
+        .order_by("-created_at")
+        .first()
+    )
 
     return render(
         request,
@@ -936,6 +954,10 @@ def candidate_profile_edit(request):
             "profile_form": profile_form,
             "resume_form": resume_form,
             "resumes": resumes,
+            "latest_github": latest_github,
+            "github_form": GitHubAnalysisTriggerForm(
+                initial={"github_input": personal_profile.github_url}
+            ),
         },
     )
 
