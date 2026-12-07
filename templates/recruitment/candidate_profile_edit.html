@@ -44,9 +44,15 @@
         <form method="post" enctype="multipart/form-data">
           {% csrf_token %}
           <input type="hidden" name="form_type" value="resume">
-          <div class="mb-3">
+          <div class="mb-2">
             <label for="{{ resume_form.file.id_for_label }}" class="form-label small fw-medium">{{ resume_form.file.label }}</label>
             {{ resume_form.file }}
+          </div>
+          <div class="form-check mb-3">
+            <input id="candUseAi" type="checkbox" name="use_ai_extraction" value="1" class="form-check-input">
+            <label for="candUseAi" class="form-check-label small">
+              Use optional Gemini AI extraction to help pre-fill empty profile fields (you review before saving)
+            </label>
           </div>
           <button type="submit" class="btn btn-sm btn-navy">Upload Resume</button>
         </form>
@@ -106,11 +112,16 @@
                     <td class="ps-3 small">
                       v{{ r.version_number }}
                       {% if r.is_current %}<span class="status-pill status-ready ms-1">Current</span>{% endif %}
+                      <div class="text-muted">{{ r.get_extraction_source_display }}</div>
                     </td>
                     <td class="small">{{ r.original_filename }}</td>
                     <td class="pe-3 text-end text-nowrap">
                       <a href="{% url 'recruitment:resume_preview' r.pk %}" class="small me-2">Preview</a>
-                      <a href="{% url 'recruitment:resume_download' r.pk %}" class="small">Download</a>
+                      <a href="{% url 'recruitment:resume_download' r.pk %}" class="small me-2">Download</a>
+                      <form method="post" action="{% url 'ai_assistant:candidate_trigger_resume_ai' r.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">AI Extract</button>
+                      </form>
                     </td>
                   </tr>
                 {% endfor %}

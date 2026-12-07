@@ -93,15 +93,18 @@ HireLens AI/
    - `InterviewNote` (private interviewer scratchpad and Q&A capture) and `InterviewEvaluation` (rubric scores, selection/rejection recommendation with **mandatory written reason**, and immutable revision history).
    - `HiringDecisionThread` (Planned in Phase 7: HR-interviewer comments, clarification requests, final HR decision, AI-drafted & HR-edited/approved candidate feedback, candidate appeal submission & HR appeal review).
 6. **`ai_assistant`**:
-   - Encapsulated `GeminiClient` using `google-genai` (`genai.Client(api_key=settings.GEMINI_API_KEY)`).
-   - Grounded prompt builders with strict non-fabrication instructions for:
-     - AI Candidate Overview
-     - AI Resume Analysis & Skill Gap Analysis
-     - AI Resume Search (natural-language query matching across org resumes)
-     - AI Interview Question Suggestions & Adaptive Follow-Up Questions (based on interviewer-entered candidate answers)
-     - AI Interview Summary & AI Feedback Drafts
-     - AI Recruitment Assistant chat scoped to the user's organization
-   - `AIInteractionLog` for auditability and transparency.
+   - Encapsulated `GeminiClientService` using the official `google-genai` SDK (`from google import genai`) and stable v1 Interactions API (`client.interactions.create(..., store=False, response_format=...)`) with Pydantic JSON schema validation, configurable `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), timeouts, limited retries, and deterministic fallbacks when `GEMINI_API_KEY` is missing or unavailable.
+   - Prompt-injection boundary isolation (`wrap_untrusted`), PII/secret redaction, and strictly server-side RBAC + organization scoping.
+   - Grounded non-fabricating AI features:
+     - Optional structured AI Resume Analysis (`ResumeDocument.extraction_source`: `deterministic` | `ai_gemini` | `fallback_deterministic`)
+     - AI Candidate Overview (cached by context fingerprint; neutral missing-GitHub notice)
+     - AI Interview Question Generator inside Custom Interview Builder (editable drafts requiring human approval; snapshots never overwritten)
+     - Adaptive Follow-Up Question Suggestions inside the Interviewer Workspace
+     - AI Interview Summary (explicitly reporting insufficient evidence when notes/evals are sparse; archived revision history)
+     - Private AI Candidate Feedback Drafts (internal only until Phase 7 HR approval; confidential notes/criteria/expected answers excluded)
+     - Natural-language AI Resume Search (validated allowlisted filter schema -> org-scoped ORM query + keyword fallback)
+     - Read-only HR AI Recruitment Assistant chat scoped to the active organization
+   - `AIArtifact` & `AssistantChatMessage` models preserving generated outputs, human edits, review timestamps, and revision history.
 7. **`onboarding`**:
    - `Offer` management (compensation summary, role, joining date, expiration, status).
    - ReportLab digital PDF offer letter generation and download.

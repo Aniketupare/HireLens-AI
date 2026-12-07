@@ -172,6 +172,12 @@
               <button type="submit" class="btn btn-sm btn-navy">Upload New Version</button>
             </div>
           </div>
+          <div class="form-check mt-2">
+            <input id="hrUploadUseAi" type="checkbox" name="use_ai_extraction" value="1" class="form-check-input">
+            <label for="hrUploadUseAi" class="form-check-label small">
+              Run optional Gemini AI structured extraction (disclosure: resume text sent with provider storage off)
+            </label>
+          </div>
         </form>
 
         {% if resumes %}
@@ -194,11 +200,18 @@
                       v{{ r.version_number }}{% if r.is_current %} <span class="status-pill status-ready ms-1">Current</span>{% endif %}
                     </td>
                     <td class="small">{{ r.original_filename }}</td>
-                    <td class="small">{{ r.get_processing_status_display }}</td>
+                    <td class="small">
+                      {{ r.get_processing_status_display }}
+                      <div class="text-muted">{{ r.get_extraction_source_display }}</div>
+                    </td>
                     <td class="small text-muted">{{ r.created_at|date:"Y-m-d H:i" }}</td>
                     <td class="text-end text-nowrap">
                       <a href="{% url 'recruitment:resume_preview' r.pk %}" class="btn btn-sm btn-outline-secondary">Preview</a>
                       <a href="{% url 'recruitment:resume_download' r.pk %}" class="btn btn-sm btn-outline-secondary">Download</a>
+                      <form method="post" action="{% url 'ai_assistant:hr_trigger_resume_ai' candidate.pk r.pk %}" class="d-inline" data-ai-loading-form>
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" data-loading-label="Extracting...">AI Extract</button>
+                      </form>
                     </td>
                   </tr>
                 {% endfor %}
@@ -388,6 +401,61 @@
       </div>
     </section>
 
+    <!-- AI Candidate Overview -->
+    <section class="panel mb-3" aria-labelledby="section-ai-overview">
+      <div class="panel-header d-flex align-items-center justify-content-between">
+        <h2 id="section-ai-overview" class="panel-title">AI Candidate Overview (Advisory Draft)</h2>
+        {% if latest_overview %}
+          <span class="status-pill {% if latest_overview.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %}">
+            {{ latest_overview.get_generation_status_display }}
+          </span>
+        {% endif %}
+      </div>
+      <div class="panel-body small">
+        <p class="text-muted mb-2">
+          External AI disclosure: sends resume excerpt, skills, job requirements, and GitHub summary (never passwords, tokens, or emails) to Gemini with storage disabled. Missing GitHub profiles are treated neutrally.
+          {% if not ai_configured %}<strong>(Fallback mode active)</strong>{% endif %}
+        </p>
+        <form method="post" action="{% url 'ai_assistant:hr_generate_candidate_overview' candidate.pk %}" class="mb-3 d-flex flex-wrap gap-2" data-ai-loading-form>
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-navy" data-loading-label="Generating...">
+            {% if latest_overview %}Reuse / Generate Overview{% else %}Generate Candidate Overview{% endif %}
+          </button>
+          {% if latest_overview %}
+            <button type="submit" name="force_refresh" value="1" class="btn btn-sm btn-outline-secondary" data-loading-label="Refreshing...">Refresh Overview</button>
+          {% endif %}
+        </form>
+
+        {% if latest_overview %}
+          {% with out=latest_overview.structured_output %}
+            <p class="mb-2"><strong>Background:</strong> {{ out.candidate_background }}</p>
+            {% if out.job_relevant_strengths %}
+              <div class="mb-1"><strong>Job-Relevant Strengths:</strong></div>
+              <ul class="mb-2 ps-3">{% for item in out.job_relevant_strengths %}<li>{{ item }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if out.skills_requiring_assessment %}
+              <div class="mb-1"><strong>Skills Requiring Assessment:</strong></div>
+              <ul class="mb-2 ps-3">{% for item in out.skills_requiring_assessment %}<li>{{ item }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if out.relevant_projects %}
+              <div class="mb-1"><strong>Relevant Projects:</strong></div>
+              <ul class="mb-2 ps-3">{% for item in out.relevant_projects %}<li>{{ item }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if out.repository_evidence_summary %}
+              <p class="mb-2"><strong>Repository Evidence:</strong> {{ out.repository_evidence_summary }}</p>
+            {% endif %}
+            {% if out.suggested_interview_focus %}
+              <div class="mb-1"><strong>Suggested Interview Focus:</strong></div>
+              <ul class="mb-2 ps-3">{% for item in out.suggested_interview_focus %}<li>{{ item }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="text-muted">{{ out.missing_github_notice }}</div>
+          {% endwith %}
+        {% else %}
+          <p class="text-muted mb-0">No overview generated yet. Click Generate Candidate Overview when needed.</p>
+        {% endif %}
+      </div>
+    </section>
+
     <!-- Reserved Future Integration Points -->
     <section class="panel" aria-labelledby="section-future">
       <div class="panel-header">
@@ -395,8 +463,8 @@
       </div>
       <div class="panel-body small text-muted">
         <ul class="mb-0 ps-3">
-          <li>AI-Assisted Overview &amp; Summary (Planned in Phase 6)</li>
-          <li>HR-Approved Candidate Feedback &amp; Offers (Planned in Phases 7&ndash;8)</li>
+          <li>HR Clarification Threads, Feedback Approval &amp; Candidate Appeals (Planned in Phase 7)</li>
+          <li>ReportLab Offer Letters &amp; Onboarding Checklists (Planned in Phase 8)</li>
         </ul>
       </div>
     </section>

@@ -160,7 +160,7 @@
     </section>
 
     <!-- Snapshotted Questions -->
-    <section class="panel" aria-labelledby="iv-questions-heading">
+    <section class="panel mb-3" aria-labelledby="iv-questions-heading">
       <div class="panel-header">
         <h2 id="iv-questions-heading" class="panel-title">Question Snapshot ({{ interview.question_snapshot|length }})</h2>
       </div>
@@ -176,6 +176,54 @@
           </ol>
         {% else %}
           <p class="text-muted mb-0">No pre-assigned template questions for this session.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- AI Interview Summary & Private Feedback Draft -->
+    <section class="panel" aria-labelledby="iv-ai-summary-heading">
+      <div class="panel-header">
+        <h2 id="iv-ai-summary-heading" class="panel-title">AI Summary &amp; Private Feedback Draft</h2>
+      </div>
+      <div class="panel-body small">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <form method="post" action="{% url 'ai_assistant:interview_generate_summary' interview.pk %}" data-ai-loading-form>
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-navy" data-loading-label="Summarizing...">Generate AI Summary</button>
+          </form>
+          <form method="post" action="{% url 'ai_assistant:interview_generate_feedback_draft' interview.pk %}" data-ai-loading-form>
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-secondary" data-loading-label="Drafting...">Generate Private Feedback Draft</button>
+          </form>
+        </div>
+
+        {% if latest_summary %}
+          <div class="mb-3 pb-3 border-bottom">
+            <div class="d-flex justify-content-between mb-1">
+              <strong>AI Summary ({{ latest_summary.get_review_status_display }})</strong>
+              <span class="text-muted">{{ latest_summary.model_identifier }}</span>
+            </div>
+            {% if latest_summary.structured_output.insufficient_evidence %}
+              <div class="alert alert-warning py-2 mb-2">{{ latest_summary.structured_output.insufficient_evidence_reason }}</div>
+            {% endif %}
+            <p class="mb-1">{{ latest_summary.human_edited_output.narrative_summary|default:latest_summary.structured_output.narrative_summary }}</p>
+            {% if latest_summary.revision_history %}
+              <div class="text-muted">Archived versions: {{ latest_summary.revision_history|length }}</div>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        {% if latest_feedback %}
+          <div>
+            <div class="d-flex justify-content-between mb-1">
+              <strong>Private Feedback Draft</strong>
+              <span class="status-pill status-warn">{{ latest_feedback.get_review_status_display }}</span>
+            </div>
+            <p class="mb-1">{{ latest_feedback.human_edited_output.draft_letter_text|default:latest_feedback.structured_output.draft_letter_text }}</p>
+            <div class="text-muted">Private draft only &mdash; candidate publication requires Phase 7 HR approval.</div>
+          </div>
+        {% elif not latest_summary %}
+          <p class="text-muted mb-0">No AI summary or private feedback draft generated for this interview yet.</p>
         {% endif %}
       </div>
     </section>

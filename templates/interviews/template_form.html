@@ -119,6 +119,92 @@
           {% endif %}
         </div>
       </section>
+
+      <!-- AI Question Generator (Drafts Requiring Human Approval) -->
+      <section class="panel mt-3" aria-labelledby="tpl-ai-q-heading">
+        <div class="panel-header d-flex justify-content-between align-items-center">
+          <h2 id="tpl-ai-q-heading" class="panel-title">AI Question Generator (Draft Suggestions)</h2>
+          {% if not ai_configured %}<span class="status-pill status-warn">Fallback Mode</span>{% endif %}
+        </div>
+        <div class="panel-body">
+          <p class="small text-muted mb-2">
+            Generate job- and candidate-grounded question drafts. Existing template questions and past interview snapshots are never overwritten automatically.
+          </p>
+          <form method="post" action="{% url 'ai_assistant:template_ai_suggest_questions' template.pk %}" class="mb-3 pb-3 border-bottom" data-ai-loading-form>
+            {% csrf_token %}
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="{{ ai_q_form.job.id_for_label }}" class="form-label small fw-medium mb-1">{{ ai_q_form.job.label }}</label>
+                {{ ai_q_form.job }}
+              </div>
+              <div class="col-md-6">
+                <label for="{{ ai_q_form.candidate_profile.id_for_label }}" class="form-label small fw-medium mb-1">{{ ai_q_form.candidate_profile.label }}</label>
+                {{ ai_q_form.candidate_profile }}
+              </div>
+              <div class="col-md-6">
+                <span class="form-label small fw-medium d-block mb-1">{{ ai_q_form.categories.label }}</span>
+                <div class="small">{{ ai_q_form.categories }}</div>
+              </div>
+              <div class="col-md-3">
+                <label for="{{ ai_q_form.difficulty.id_for_label }}" class="form-label small fw-medium mb-1">{{ ai_q_form.difficulty.label }}</label>
+                {{ ai_q_form.difficulty }}
+              </div>
+              <div class="col-md-3">
+                <label for="{{ ai_q_form.count.id_for_label }}" class="form-label small fw-medium mb-1">{{ ai_q_form.count.label }}</label>
+                {{ ai_q_form.count }}
+              </div>
+            </div>
+            <button type="submit" class="btn btn-sm btn-navy mt-2" data-loading-label="Generating...">Suggest Questions with AI</button>
+          </form>
+
+          {% if latest_q_suggestions and latest_q_suggestions.structured_output.questions %}
+            <div class="d-flex justify-content-between align-items-center mb-2 small">
+              <strong>Generated Question Drafts ({{ latest_q_suggestions.model_identifier }})</strong>
+              <span class="status-pill {% if latest_q_suggestions.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %}">
+                {{ latest_q_suggestions.get_generation_status_display }}
+              </span>
+            </div>
+            {% for sq in latest_q_suggestions.structured_output.questions %}
+              <div class="pb-3 mb-3 border-bottom small">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-semibold">{{ sq.category|title }} ({{ sq.difficulty|title }})</span>
+                  {% if sq.approved %}
+                    <span class="status-pill status-ready">Approved &amp; Added</span>
+                  {% else %}
+                    <form method="post" action="{% url 'ai_assistant:template_ai_remove_question' template.pk latest_q_suggestions.pk forloop.counter0 %}" class="d-inline">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-outline-danger">Remove Draft</button>
+                    </form>
+                  {% endif %}
+                </div>
+                {% if not sq.approved %}
+                  <form method="post" action="{% url 'ai_assistant:template_ai_approve_question' template.pk latest_q_suggestions.pk forloop.counter0 %}" class="row g-2">
+                    {% csrf_token %}
+                    <div class="col-12">
+                      <label for="aiq-prompt-{{ forloop.counter0 }}" class="visually-hidden">Suggested prompt</label>
+                      <textarea id="aiq-prompt-{{ forloop.counter0 }}" name="prompt" rows="2" class="form-control form-control-sm">{{ sq.prompt }}</textarea>
+                    </div>
+                    <div class="col-md-8">
+                      <label for="aiq-exp-{{ forloop.counter0 }}" class="visually-hidden">Expected points</label>
+                      <input id="aiq-exp-{{ forloop.counter0 }}" type="text" name="expected_points" value="{{ sq.expected_points }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                      <button type="submit" class="btn btn-sm btn-navy w-100">Approve &amp; Add</button>
+                    </div>
+                    {% if sq.evaluation_criteria %}
+                      <div class="col-12 text-muted">Criteria: {{ sq.evaluation_criteria }}</div>
+                    {% endif %}
+                  </form>
+                {% else %}
+                  <div>{{ sq.prompt }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          {% else %}
+            <p class="small text-muted mb-0">No AI question drafts generated for this template yet.</p>
+          {% endif %}
+        </div>
+      </section>
     </div>
   {% endif %}
 </div>

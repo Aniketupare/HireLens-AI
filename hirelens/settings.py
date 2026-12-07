@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "recruitment.apps.RecruitmentConfig",
     "github_analyzer.apps.GithubAnalyzerConfig",
     "interviews.apps.InterviewsConfig",
+    "ai_assistant.apps.AiAssistantConfig",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -180,7 +181,12 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@hirelens.local")
 
 # External API keys (consumed by Phase 3+ service modules; never hardcoded)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+AI_ENABLED = _env_bool("AI_ENABLED", default=True)
+GEMINI_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "25"))
+GEMINI_MAX_RETRIES = int(os.getenv("GEMINI_MAX_RETRIES", "2"))
+GEMINI_MAX_INPUT_CHARS = int(os.getenv("GEMINI_MAX_INPUT_CHARS", "12000"))
+GEMINI_MAX_OUTPUT_TOKENS = int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "2048"))
 DAILY_API_KEY = os.getenv("DAILY_API_KEY", "")
 DAILY_DOMAIN = os.getenv("DAILY_DOMAIN", "")
 DAILY_API_BASE_URL = os.getenv("DAILY_API_BASE_URL", "https://api.daily.co/v1")

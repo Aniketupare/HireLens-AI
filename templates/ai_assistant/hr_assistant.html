@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}AI Recruitment Assistant | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">AI Recruitment Assistant</h1>
+    <p class="page-subtitle mb-0">
+      Read-only workspace assistant for {{ active_org.name }} jobs, pipeline counts, upcoming interviews, pending evaluations, and drafting.
+    </p>
+  </div>
+  {% if chat_messages %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="clear_history">
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Clear Conversation</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="alert alert-light border small py-2 mb-3" role="note">
+  <strong>Read-Only Scope &amp; Privacy Notice:</strong>
+  Replies use live summary counts from {{ active_org.name }} only ({{ configured_model }}, provider storage disabled).
+  This assistant cannot alter application stages, schedule interviews, reject candidates, send notifications, or view other organizations.
+  {% if not ai_configured %}
+    <span class="status-pill status-warn ms-1">Fallback Mode Active</span>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <section class="panel mb-3" aria-labelledby="assistant-thread-heading">
+      <div class="panel-header">
+        <h2 id="assistant-thread-heading" class="panel-title">Conversation</h2>
+      </div>
+      <div class="panel-body">
+        {% if chat_messages %}
+          {% for msg in chat_messages %}
+            <div class="pb-3 mb-3 border-bottom">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small fw-semibold">
+                  {% if msg.role == 'user' %}{{ user.full_name }}{% else %}Recruitment Assistant{% endif %}
+                </span>
+                <span class="small text-muted">
+                  {% if msg.role == 'assistant' %}
+                    <span class="status-pill {% if msg.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %} me-1">
+                      {{ msg.get_generation_status_display }}
+                    </span>
+                  {% endif %}
+                  {{ msg.created_at|date:"Y-m-d H:i" }} UTC
+                </span>
+              </div>
+              <div class="small" style="white-space: pre-line;">{{ msg.content }}</div>
+              {% if msg.role == 'assistant' and msg.structured_payload.draft_content %}
+                <div class="mt-2 p-2 bg-light border rounded small">
+                  <div class="fw-semibold mb-1">Generated Draft ({{ msg.structured_payload.draft_type|title }}) &mdash; Review Before Use:</div>
+                  <div style="white-space: pre-line;">{{ msg.structured_payload.draft_content }}</div>
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="small text-muted mb-0">
+            Ask a question below &mdash; for example: "Summarize our open jobs and pending evaluations" or "Draft a job description for a Python/Django backend engineer".
+          </p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="assistant-ask-heading">
+      <div class="panel-header">
+        <h2 id="assistant-ask-heading" class="panel-title">Ask a Question or Request a Draft</h2>
+      </div>
+      <div class="panel-body">
+        <form method="post" data-ai-loading-form>
+          {% csrf_token %}
+          <div class="mb-2">
+            <label for="{{ form.message.id_for_label }}" class="form-label small fw-medium mb-1">{{ form.message.label }}</label>
+            {{ form.message }}
+          </div>
+          <button type="submit" class="btn btn-sm btn-navy" data-loading-label="Thinking...">Send Request</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-4">
+    <section class="panel" aria-labelledby="assistant-tips-heading">
+      <div class="panel-header">
+        <h2 id="assistant-tips-heading" class="panel-title">Supported Capabilities</h2>
+      </div>
+      <div class="panel-body small">
+        <ul class="mb-2 ps-3">
+          <li>Open jobs and application counts</li>
+          <li>Shortlisted candidates and skills</li>
+          <li>Upcoming interviews and pending evaluations</li>
+          <li>Draft job descriptions (read-only suggestion)</li>
+          <li>Draft interview question ideas</li>
+        </ul>
+        <p class="text-muted mb-0">
+          To move candidates, schedule rooms, or send invites, use the dedicated workspace views.
+        </p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

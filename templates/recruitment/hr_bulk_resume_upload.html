@@ -31,6 +31,12 @@
             <div class="text-danger small mt-1">{{ error }}</div>
           {% endfor %}
         </div>
+        <div class="form-check mb-3">
+          <input id="bulkUseAi" type="checkbox" name="use_ai_extraction" value="1" class="form-check-input">
+          <label for="bulkUseAi" class="form-check-label small">
+            Run optional Gemini AI structured extraction after deterministic parsing (falls back automatically if unavailable)
+          </label>
+        </div>
         <button type="submit" class="btn btn-sm btn-navy">Process Resumes</button>
       </form>
     </div>

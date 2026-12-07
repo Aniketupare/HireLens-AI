@@ -44,6 +44,11 @@ class Job(models.Model):
         PUBLISHED = "published", "Published"
         CLOSED = "closed", "Closed"
 
+    class ExtractionSource(models.TextChoices):
+        DETERMINISTIC = "deterministic", "Deterministic Parser"
+        AI_GEMINI = "ai_gemini", "AI Structured Extraction (Gemini)"
+        FALLBACK_DETERMINISTIC = "fallback_deterministic", "Deterministic Fallback (AI Unavailable)"
+
     organization = models.ForeignKey(
         Organization,
         on_delete=models.CASCADE,
@@ -165,6 +170,11 @@ class CandidateProfile(models.Model):
         HR_IMPORT = "hr_import", "HR Bulk/Resume Import"
         HR_MANUAL = "hr_manual", "HR Manual Entry"
 
+    class ExtractionSource(models.TextChoices):
+        DETERMINISTIC = "deterministic", "Deterministic Parser"
+        AI_GEMINI = "ai_gemini", "AI Structured Extraction (Gemini)"
+        FALLBACK_DETERMINISTIC = "fallback_deterministic", "Deterministic Fallback (AI Unavailable)"
+
     organization = models.ForeignKey(
         Organization,
         on_delete=models.CASCADE,
@@ -248,6 +258,11 @@ class ResumeDocument(models.Model):
         NEEDS_REVIEW = "needs_review", "Processed (Needs Confirmation)"
         FAILED = "failed", "Failed"
 
+    class ExtractionSource(models.TextChoices):
+        DETERMINISTIC = "deterministic", "Deterministic Parser"
+        AI_GEMINI = "ai_gemini", "AI Structured Extraction (Gemini)"
+        FALLBACK_DETERMINISTIC = "fallback_deterministic", "Deterministic Fallback (AI Unavailable)"
+
     organization = models.ForeignKey(
         Organization,
         on_delete=models.CASCADE,
@@ -292,6 +307,11 @@ class ResumeDocument(models.Model):
         max_length=20,
         choices=ProcessingStatus.choices,
         default=ProcessingStatus.PROCESSED,
+    )
+    extraction_source = models.CharField(
+        max_length=30,
+        choices=ExtractionSource.choices,
+        default=ExtractionSource.DETERMINISTIC,
     )
     processing_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -339,6 +359,11 @@ class JobApplication(models.Model):
         Status.INTERVIEW_COMPLETED,
         Status.DECISION_PENDING,
     }
+
+    class ExtractionSource(models.TextChoices):
+        DETERMINISTIC = "deterministic", "Deterministic Parser"
+        AI_GEMINI = "ai_gemini", "AI Structured Extraction (Gemini)"
+        FALLBACK_DETERMINISTIC = "fallback_deterministic", "Deterministic Fallback (AI Unavailable)"
 
     organization = models.ForeignKey(
         Organization,
@@ -403,6 +428,11 @@ class JobApplication(models.Model):
 
 class InternalNote(models.Model):
     """Confidential HR / Senior HR internal notes; never exposed to candidates."""
+
+    class ExtractionSource(models.TextChoices):
+        DETERMINISTIC = "deterministic", "Deterministic Parser"
+        AI_GEMINI = "ai_gemini", "AI Structured Extraction (Gemini)"
+        FALLBACK_DETERMINISTIC = "fallback_deterministic", "Deterministic Fallback (AI Unavailable)"
 
     organization = models.ForeignKey(
         Organization,
@@ -490,11 +520,18 @@ class CandidateTimelineEvent(models.Model):
         EVALUATION_SUBMITTED = "evaluation_submitted", "Evaluation Submitted"
         RECOMMENDATION_SUBMITTED = "recommendation_submitted", "Interviewer Recommendation Submitted"
         CLARIFICATION_REQUESTED = "clarification_requested", "Clarification Requested"
+        AI_OVERVIEW_GENERATED = "ai_overview_generated", "AI Overview Generated"
+        AI_SUMMARY_GENERATED = "ai_summary_generated", "AI Interview Summary Generated"
         AI_FEEDBACK_DRAFTED = "ai_feedback_drafted", "AI Feedback Drafted"
         FEEDBACK_APPROVED = "feedback_approved", "Feedback Approved"
         FINAL_DECISION_MADE = "final_decision_made", "Final Decision Made"
         OFFER_ISSUED = "offer_issued", "Offer Issued"
         ONBOARDING_UPDATED = "onboarding_updated", "Onboarding Updated"
+
+    class ExtractionSource(models.TextChoices):
+        DETERMINISTIC = "deterministic", "Deterministic Parser"
+        AI_GEMINI = "ai_gemini", "AI Structured Extraction (Gemini)"
+        FALLBACK_DETERMINISTIC = "fallback_deterministic", "Deterministic Fallback (AI Unavailable)"
 
     organization = models.ForeignKey(
         Organization,

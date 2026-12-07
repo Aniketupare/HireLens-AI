@@ -17,4 +17,15 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   });
+
+  const aiForms = document.querySelectorAll("[data-ai-loading-form]");
+  aiForms.forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      const submitter = event.submitter || form.querySelector('button[type="submit"]');
+      if (submitter && submitter.dataset.loadingLabel) {
+        submitter.textContent = submitter.dataset.loadingLabel;
+        submitter.disabled = true;
+      }
+    });
+  });
 });

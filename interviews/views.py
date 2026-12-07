@@ -11,6 +11,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import OrganizationMembership
+from ai_assistant.forms import AIQuestionGeneratorForm
+from ai_assistant.gemini_service import is_ai_configured
+from ai_assistant.models import AIArtifact
 from core.permissions import (
     get_org_object_or_404,
     org_role_required,
@@ -186,6 +189,25 @@ def hr_interview_detail(request, interview_id):
         }
     )
 
+    latest_summary = (
+        AIArtifact.objects.filter(
+            organization=org,
+            interview=interview,
+            output_type=AIArtifact.OutputType.INTERVIEW_SUMMARY,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
+    latest_feedback = (
+        AIArtifact.objects.filter(
+            organization=org,
+            interview=interview,
+            output_type=AIArtifact.OutputType.FEEDBACK_DRAFT,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
+
     return render(
         request,
         "interviews/hr_interview_detail.html",
@@ -196,6 +218,9 @@ def hr_interview_detail(request, interview_id):
             "notes": notes,
             "manual_form": manual_form,
             "can_join": interview.is_within_join_window(),
+            "latest_summary": latest_summary,
+            "latest_feedback": latest_feedback,
+            "ai_configured": is_ai_configured(),
         },
     )
 
@@ -478,12 +503,28 @@ def template_edit(request, template_id):
                 tpl.save(update_fields=["questions", "updated_at"])
             return redirect("interviews:template_edit", template_id=tpl.pk)
 
+    recent_q_artifacts = AIArtifact.objects.filter(
+        organization=request.active_org,
+        output_type=AIArtifact.OutputType.QUESTION_SUGGESTIONS,
+    ).order_by("-generated_at")[:10]
+    latest_q_suggestions = next(
+        (
+            art
+            for art in recent_q_artifacts
+            if (art.source_references or {}).get("template_id") == str(tpl.pk)
+        ),
+        None,
+    )
+
     return render(
         request,
         "interviews/template_form.html",
         {
             "form": tpl_form,
             "q_form": q_form,
+            "ai_q_form": AIQuestionGeneratorForm(organization=request.active_org),
+            "latest_q_suggestions": latest_q_suggestions,
+            "ai_configured": is_ai_configured(),
             "template": tpl,
             "is_edit": True,
         },
@@ -668,6 +709,43 @@ def interviewer_workspace(request, interview_id):
             )
             return redirect("interviews:interviewer_workspace", interview_id=interview.pk)
 
+    latest_overview = (
+        AIArtifact.objects.filter(
+            organization=org,
+            candidate_profile=candidate,
+            output_type=AIArtifact.OutputType.CANDIDATE_OVERVIEW,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
+    latest_followups = (
+        AIArtifact.objects.filter(
+            organization=org,
+            interview=interview,
+            output_type=AIArtifact.OutputType.FOLLOWUP_SUGGESTIONS,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
+    latest_summary = (
+        AIArtifact.objects.filter(
+            organization=org,
+            interview=interview,
+            output_type=AIArtifact.OutputType.INTERVIEW_SUMMARY,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
+    latest_feedback = (
+        AIArtifact.objects.filter(
+            organization=org,
+            interview=interview,
+            output_type=AIArtifact.OutputType.FEEDBACK_DRAFT,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
+
     return render(
         request,
         "interviews/interviewer_workspace.html",
@@ -682,6 +760,11 @@ def interviewer_workspace(request, interview_id):
             "existing_eval": existing_eval,
             "eval_form": eval_form,
             "can_join": interview.is_within_join_window(),
+            "latest_overview": latest_overview,
+            "latest_followups": latest_followups,
+            "latest_summary": latest_summary,
+            "latest_feedback": latest_feedback,
+            "ai_configured": is_ai_configured(),
         },
     )
 

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}AI Resume Search | HireLens AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">AI Natural-Language Resume Search</h1>
+    <p class="page-subtitle mb-0">
+      Search candidates inside {{ active_org.name }} using natural language translated into validated, organization-scoped filters.
+    </p>
+  </div>
+  <a href="{% url 'recruitment:hr_candidate_list' %}" class="btn btn-sm btn-outline-secondary">Standard Candidate List</a>
+</div>
+
+<div class="alert alert-light border small py-2 mb-3" role="note">
+  <strong>External AI Disclosure:</strong>
+  Your search phrase is sent to Gemini ({{ configured_model }}) with provider storage disabled to extract structured filters only.
+  Results come strictly from verified {{ active_org.name }} database records with no AI candidate ranking or demographic filtering.
+  {% if not ai_configured %}
+    <span class="status-pill status-warn ms-1">AI Fallback Mode (GEMINI_API_KEY not configured)</span>
+  {% endif %}
+</div>
+
+<section class="panel mb-3" aria-labelledby="ai-search-heading">
+  <div class="panel-header">
+    <h2 id="ai-search-heading" class="panel-title">Search Query</h2>
+  </div>
+  <div class="panel-body">
+    <form method="post" data-ai-loading-form>
+      {% csrf_token %}
+      <div class="row g-2 align-items-end">
+        <div class="col-md-9">
+          <label for="{{ form.query.id_for_label }}" class="form-label small fw-medium mb-1">{{ form.query.label }}</label>
+          {{ form.query }}
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-sm btn-navy w-100" data-loading-label="Searching...">Search Candidates</button>
+        </div>
+      </div>
+      <div class="small text-muted mt-2">
+        Examples: "Find candidates with Python and Django skills", "Show candidates with MongoDB experience", "Find shortlisted backend developers"
+      </div>
+    </form>
+  </div>
+</section>
+
+{% if artifact %}
+  <section class="panel mb-3" aria-labelledby="ai-search-filters-heading">
+    <div class="panel-header d-flex justify-content-between align-items-center">
+      <h2 id="ai-search-filters-heading" class="panel-title">Validated Filters Applied</h2>
+      <span class="status-pill {% if artifact.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %}">
+        {{ artifact.get_generation_status_display }} ({{ artifact.model_identifier }})
+      </span>
+    </div>
+    <div class="panel-body small">
+      <p class="mb-2">{{ artifact.structured_output.explanation_summary|default:"Allowlisted filter criteria applied." }}</p>
+      <div class="d-flex flex-wrap gap-2">
+        {% if artifact.structured_output.skills %}
+          <span><strong>Skills:</strong> {{ artifact.structured_output.skills|join:", " }}</span>
+        {% endif %}
+        {% if artifact.structured_output.keywords %}
+          <span><strong>Keywords:</strong> {{ artifact.structured_output.keywords|join:", " }}</span>
+        {% endif %}
+        {% if artifact.structured_output.shortlisted_only %}
+          <span class="status-pill status-neutral">Shortlisted Only</span>
+        {% endif %}
+        {% if artifact.structured_output.application_statuses %}
+          <span><strong>Stages:</strong> {{ artifact.structured_output.application_statuses|join:", " }}</span>
+        {% endif %}
+        {% if artifact.structured_output.work_mode %}
+          <span><strong>Work Mode:</strong> {{ artifact.structured_output.work_mode }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="panel mb-3" aria-labelledby="ai-search-results-heading">
+    <div class="panel-header">
+      <h2 id="ai-search-results-heading" class="panel-title">Matching Candidates ({{ matches|length }})</h2>
+    </div>
+    <div class="panel-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="visually-hidden">Matching candidates in {{ active_org.name }}</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="ps-3">Candidate</th>
+              <th scope="col">Skills</th>
+              <th scope="col">Factual Match Explanation</th>
+              <th scope="col" class="pe-3 text-end">Profile</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in matches %}
+              <tr>
+                <td class="ps-3">
+                  <a href="{% url 'recruitment:hr_candidate_detail' row.candidate.pk %}" class="fw-medium">{{ row.candidate.full_name }}</a>
+                  <div class="small text-muted">{{ row.candidate.location|default:"Location not listed" }}</div>
+                </td>
+                <td class="small">{{ row.candidate.technical_skills|slice:":6"|join:", "|default:"None listed" }}</td>
+                <td class="small">
+                  <ul class="mb-0 ps-3">
+                    {% for r in row.reasons %}<li>{{ r }}</li>{% endfor %}
+                  </ul>
+                </td>
+                <td class="pe-3 text-end">
+                  <a href="{% url 'recruitment:hr_candidate_detail' row.candidate.pk %}" class="btn btn-sm btn-outline-secondary">Open Profile</a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="4" class="text-center text-muted py-4">No candidates in {{ active_org.name }} matched those filters.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endif %}
+
+{% if recent_searches %}
+  <section class="panel" aria-labelledby="recent-searches-heading">
+    <div class="panel-header">
+      <h2 id="recent-searches-heading" class="panel-title">Recent Searches</h2>
+    </div>
+    <div class="panel-body small">
+      <ul class="list-unstyled mb-0">
+        {% for s in recent_searches %}
+          <li class="mb-1">
+            <a href="?query={{ s.source_references.query|urlencode }}">{{ s.source_references.query }}</a>
+            <span class="text-muted">({{ s.source_references.result_count|default:0 }} match{{ s.source_references.result_count|default:0|pluralize:"es" }} &bull; {{ s.generated_at|date:"Y-m-d H:i" }})</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

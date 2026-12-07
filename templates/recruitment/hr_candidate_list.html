@@ -8,7 +8,10 @@
     <h1 class="page-title">Organization Candidates</h1>
     <p class="page-subtitle mb-0">Search candidate records and historical timelines in {{ active_org.name }}.</p>
   </div>
-  <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="btn btn-sm btn-navy">Bulk Upload Resumes</a>
+  <div class="d-flex gap-2">
+    <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="btn btn-sm btn-outline-secondary">AI Resume Search</a>
+    <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="btn btn-sm btn-navy">Bulk Upload Resumes</a>
+  </div>
 </div>
 
 <search class="panel p-3 mb-3">

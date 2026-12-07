@@ -11,6 +11,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import OrganizationMembership
+from ai_assistant.gemini_service import is_ai_configured
+from ai_assistant.models import AIArtifact
+from ai_assistant.services import run_ai_resume_analysis
 from github_analyzer.forms import GitHubAnalysisTriggerForm
 from github_analyzer.models import GitHubAnalysis
 from interviews.models import Interview, InterviewAssignment
@@ -514,6 +517,24 @@ def hr_candidate_detail(request, candidate_id):
         .filter(organization=org, candidate_profile=candidate)
         .order_by("round_number", "scheduled_start")
     )
+    latest_overview = (
+        AIArtifact.objects.filter(
+            organization=org,
+            candidate_profile=candidate,
+            output_type=AIArtifact.OutputType.CANDIDATE_OVERVIEW,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
+    latest_resume_ai = (
+        AIArtifact.objects.filter(
+            organization=org,
+            candidate_profile=candidate,
+            output_type=AIArtifact.OutputType.RESUME_ANALYSIS,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
 
     return render(
         request,
@@ -534,6 +555,9 @@ def hr_candidate_detail(request, candidate_id):
                 initial={"github_input": candidate.github_url}
             ),
             "candidate_interviews": candidate_interviews,
+            "latest_overview": latest_overview,
+            "latest_resume_ai": latest_resume_ai,
+            "ai_configured": is_ai_configured(),
         },
     )
 
@@ -640,6 +664,8 @@ def hr_candidate_upload_resume(request, candidate_id):
                     f"Exact duplicate resume already exists (v{resume.version_number}).",
                 )
             else:
+                if request.POST.get("use_ai_extraction") == "1":
+                    run_ai_resume_analysis(resume, requested_by=request.user)
                 messages.success(
                     request,
                     f"Uploaded resume v{resume.version_number} ({resume.original_filename}).",
@@ -671,6 +697,8 @@ def hr_bulk_resume_upload(request):
                     uploaded_file=uploaded_file,
                     uploaded_by=request.user,
                 )
+                if not is_dup and request.POST.get("use_ai_extraction") == "1":
+                    run_ai_resume_analysis(resume, requested_by=request.user)
                 results.append(
                     {
                         "filename": resume.original_filename,
@@ -947,6 +975,8 @@ def candidate_profile_edit(request):
                         f"This exact resume is already saved as v{resume.version_number}.",
                     )
                 else:
+                    if request.POST.get("use_ai_extraction") == "1":
+                        run_ai_resume_analysis(resume, requested_by=request.user)
                     messages.success(
                         request,
                         f"Saved resume v{resume.version_number} ({resume.original_filename}).",
@@ -965,6 +995,15 @@ def candidate_profile_edit(request):
         .order_by("-created_at")
         .first()
     )
+    latest_resume_ai = (
+        AIArtifact.objects.filter(
+            personal_profile=personal_profile,
+            organization__isnull=True,
+            output_type=AIArtifact.OutputType.RESUME_ANALYSIS,
+        )
+        .order_by("-generated_at")
+        .first()
+    )
 
     return render(
         request,
@@ -975,6 +1014,8 @@ def candidate_profile_edit(request):
             "resume_form": resume_form,
             "resumes": resumes,
             "latest_github": latest_github,
+            "latest_resume_ai": latest_resume_ai,
+            "ai_configured": is_ai_configured(),
             "github_form": GitHubAnalysisTriggerForm(
                 initial={"github_input": personal_profile.github_url}
             ),

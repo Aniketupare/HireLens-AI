@@ -343,18 +343,41 @@ Append-only immutable audit history for candidate search and compliance.
 
 ### App: `ai_assistant`
 
-#### 15. `ai_assistant_aiinteractionlog` (Collection: `ai_assistant_aiinteractionlog`)
+#### 20. `ai_assistant_aiartifact` (Collection: `ai_assistant_aiartifact`)
+- `id` (`ObjectIdAutoField`, PK)
+- `organization` (`ForeignKey(Organization)`, null=True, indexed)
+- `candidate_profile` (`ForeignKey(CandidateProfile)`, null=True)
+- `personal_profile` (`ForeignKey(CandidatePersonalProfile)`, null=True)
+- `resume_document` (`ForeignKey(ResumeDocument)`, null=True)
+- `application` (`ForeignKey(JobApplication)`, null=True)
+- `interview` (`ForeignKey(Interview)`, null=True)
+- `job` (`ForeignKey(Job)`, null=True)
+- `output_type` (`CharField`: `resume_analysis` | `candidate_overview` | `question_suggestions` | `followup_suggestions` | `interview_summary` | `feedback_draft` | `resume_search` | `recruitment_assistant`)
+- `generation_status` (`CharField`: `generated` | `fallback` | `failed`)
+- `review_status` (`CharField`: `draft` | `human_edited` | `approved`)
+- `model_identifier` (`CharField`, max 80)
+- `input_fingerprint` (`CharField`, max 64, indexed)
+- `structured_output` (`JSONField`, default=dict)
+- `human_edited_output` (`JSONField`, default=dict)
+- `source_references` (`JSONField`, default=dict)
+- `revision_history` (`JSONField`, default=list)
+- `error_message` (`TextField`, blank=True)
+- `requested_by`, `reviewed_by` (`ForeignKey(User)`, null=True)
+- `reviewed_at` (`DateTimeField`, null=True)
+- `generated_at`, `updated_at` (`DateTimeField`)
+- **Indexes:** `(organization, output_type, generated_at)`, `(organization, candidate_profile, output_type, generated_at)`, `(organization, interview, output_type, generated_at)`
+
+#### 21. `ai_assistant_assistantchatmessage` (Collection: `ai_assistant_assistantchatmessage`)
 - `id` (`ObjectIdAutoField`, PK)
 - `organization` (`ForeignKey(Organization)`, indexed)
 - `user` (`ForeignKey(User)`)
-- `feature_type` (`CharField`: `candidate_overview` | `resume_analysis` | `resume_search` | `question_suggestion` | `followup_suggestion` | `interview_summary` | `feedback_draft` | `skill_gap` | `assistant_chat`)
-- `application` (`ForeignKey(Application)`, null=True)
-- `interview` (`ForeignKey(Interview)`, null=True)
-- `model_name` (`CharField`, max 80)
-- `prompt_summary` (`TextField`)
-- `response_payload` (`JSONField`, default=dict)
+- `role` (`CharField`: `user` | `assistant`)
+- `content` (`TextField`)
+- `structured_payload` (`JSONField`, default=dict)
+- `model_identifier` (`CharField`, max 80)
+- `generation_status` (`CharField`: `generated` | `fallback` | `failed`)
 - `created_at` (`DateTimeField`)
-- **Indexes:** `(organization, feature_type, created_at)`
+- **Indexes:** `(organization, user, created_at)`
 
 ---
 

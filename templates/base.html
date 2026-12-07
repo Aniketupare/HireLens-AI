@@ -127,6 +127,16 @@
                     <i class="bi bi-list-check me-2" aria-hidden="true"></i>Interview Builder
                   </a>
                 </li>
+                <li>
+                  <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_ai_resume_search' %}active{% endif %}">
+                    <i class="bi bi-stars me-2" aria-hidden="true"></i>AI Resume Search
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'ai_assistant:hr_recruitment_assistant' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_recruitment_assistant' %}active{% endif %}">
+                    <i class="bi bi-chat-square-text me-2" aria-hidden="true"></i>Recruitment Assistant
+                  </a>
+                </li>
                 {% if is_senior_hr %}
                   <li>
                     <a href="{% url 'accounts:team_management' %}" class="sidebar-link {% if request.resolver_match.url_name == 'team_management' %}active{% endif %}">
@@ -153,6 +163,16 @@
                 <li>
                   <a href="{% url 'interviews:template_list' %}" class="sidebar-link {% if 'template_' in request.resolver_match.url_name %}active{% endif %}">
                     <i class="bi bi-list-check me-2" aria-hidden="true"></i>Interview Builder
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_ai_resume_search' %}active{% endif %}">
+                    <i class="bi bi-stars me-2" aria-hidden="true"></i>AI Resume Search
+                  </a>
+                </li>
+                <li>
+                  <a href="{% url 'ai_assistant:hr_recruitment_assistant' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_recruitment_assistant' %}active{% endif %}">
+                    <i class="bi bi-chat-square-text me-2" aria-hidden="true"></i>Recruitment Assistant
                   </a>
                 </li>
               {% else %}

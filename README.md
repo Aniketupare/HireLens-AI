@@ -48,7 +48,7 @@ Edit `.env` and set:
 - `MONGODB_URI` (your MongoDB Atlas `mongodb+srv://...` URI or local `mongodb://localhost:27017/`)
 - `MONGODB_DB_NAME=hirelens_ai`
 - `MONGODB_TEST_DB_NAME=hirelens_ai_test`
-- Optional API keys: `GITHUB_API_TOKEN` (higher GitHub REST limits), `DAILY_API_KEY`, `DAILY_DOMAIN`, `VIDEO_PROVIDER=daily` (one-click private Daily.co interview rooms; manual HTTPS links remain supported as fallback)
+- Optional API keys: `GITHUB_API_TOKEN` (higher GitHub REST limits), `DAILY_API_KEY`, `DAILY_DOMAIN`, `VIDEO_PROVIDER=daily` (one-click private Daily.co interview rooms; manual HTTPS links remain supported as fallback), `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `AI_ENABLED=True` (grounded Gemini AI assistance via the Interactions API with `store=False` and deterministic fallbacks when omitted)
 
 ### Database Migration & First Super Admin
 

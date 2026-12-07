@@ -68,13 +68,14 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ## Phase 6: Grounded AI Assistance (Gemini API)
 
-- [ ] Implement `ai_assistant` app using official `google-genai` SDK (`from google import genai`)
-- [ ] Implement grounded AI Candidate Overview and AI Skill Gap Analysis
-- [ ] Implement AI-assisted natural-language Resume Search within organization scope
-- [ ] Implement AI Interview Question Suggestions and Adaptive Follow-Up Suggestions based on interviewer-entered answers
-- [ ] Implement grounded AI Interview Summary and AI Feedback Drafts (strict non-fabrication prompts)
-- [ ] Implement AI Recruitment Assistant chat scoped to the active organization
-- [ ] Implement `AIInteractionLog` and mocked Gemini service tests
+- [x] Implement `ai_assistant` app using official `google-genai` SDK (`from google import genai`) and Interactions API (`store=False`, configurable `GEMINI_MODEL`, default `gemini-3.5-flash-lite`)
+- [x] Implement optional AI Resume Analysis with deterministic fallback and `ResumeDocument.extraction_source` tracking
+- [x] Implement grounded AI Candidate Overview with context caching, neutral missing-GitHub handling, and timeline logging
+- [x] Implement AI-assisted natural-language Resume Search via allowlisted validated schema filters and deterministic fallback
+- [x] Implement AI Interview Question Suggestions in Custom Interview Builder and Adaptive Follow-Up Suggestions in Interviewer Workspace
+- [x] Implement grounded AI Interview Summary (insufficient-evidence detection + revision history) and Private AI Feedback Drafts (excluded from candidate views until Phase 7 approval)
+- [x] Implement read-only HR AI Recruitment Assistant chat scoped strictly to the active organization
+- [x] Implement `AIArtifact`, `AssistantChatMessage`, and comprehensive mocked Gemini, fallback, security, and RBAC tests
 
 ---
 
