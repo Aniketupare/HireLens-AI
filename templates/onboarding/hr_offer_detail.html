@@ -68,7 +68,7 @@
           </div>
 
           {% if offer.status == 'draft' or offer.status == 'approved' or offer.status == 'issued' %}
-            <form method="post" class="d-flex gap-2 mt-2 pt-2 border-top">
+            <form method="post" class="d-flex gap-2 mt-2 pt-2 border-top" data-confirm="Withdraw this offer letter? The candidate will no longer be able to accept it.">
               {% csrf_token %}
               <input type="hidden" name="form_type" value="withdraw_offer">
               <label for="withdrawReason" class="visually-hidden">Withdrawal reason</label>

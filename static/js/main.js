@@ -28,4 +28,23 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   });
+
+  const confirmControls = document.querySelectorAll("[data-confirm]");
+  confirmControls.forEach((el) => {
+    if (el.tagName === "FORM") {
+      el.addEventListener("submit", (event) => {
+        const msg = el.getAttribute("data-confirm");
+        if (msg && !window.confirm(msg)) {
+          event.preventDefault();
+        }
+      });
+    } else {
+      el.addEventListener("click", (event) => {
+        const msg = el.getAttribute("data-confirm");
+        if (msg && !window.confirm(msg)) {
+          event.preventDefault();
+        }
+      });
+    }
+  });
 });

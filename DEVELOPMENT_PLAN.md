@@ -112,7 +112,17 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ---
 
-## Phase 9B: Render Deployment & Production Smoke Verification (Pending)
+## Phase 9B: UI/UX Polishing, Visual Quality Review & External API Audit (Completed)
+
+- [x] Inspect Phase 9A screenshots and apply consistent navy (`#172B4D`), action blue (`#2563EB`), border (`#E2E8F0`), surface (`#FFFFFF` on `#F8FAFC`), and 6px radius design tokens (`static/css/main.css`)
+- [x] Simplify role dashboards (4 core HR KPIs + grouped Pipeline & Onboarding summary; `#2563EB` primary Join Interview/Meeting actions), add collapsible sections and anchor navigation to `hr_candidate_detail.html`, and clarify `AI Draft / Advisory` vs `Human-Verified` feedback controls on `interviewer_workspace.html`
+- [x] Add loading-state form handlers (`data-ai-loading-form`), destructive-action confirmations (`data-confirm`), and mobile `.table-responsive` readability fixes (`UI_REVIEW.md`)
+- [x] Audit Gemini, Daily.co, and GitHub API env configuration and fallback safety (`API_VERIFICATION.md`)
+- [x] Re-run real headless Chrome visual verification across 4 viewports (`1440x900`, `1280x800`, `768x1024`, `390x844`) and confirm full automated test suite passes
+
+---
+
+## Phase 9C: Render Deployment & Production Smoke Verification (Pending)
 
 - [ ] Configure `render.yaml` / build script (`collectstatic`, `migrate`), Gunicorn, WhiteNoise, and persistent disk `MEDIA_ROOT` / `PROTECTED_UPLOADS_ROOT`
 - [ ] Run initial `migrate`, `createsuperuser`, and production security verification (`DEBUG=False`, HTTPS, real API keys) on live host

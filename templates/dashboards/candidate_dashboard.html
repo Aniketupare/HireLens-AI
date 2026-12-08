@@ -9,9 +9,9 @@
     <p class="page-subtitle mb-0">Welcome, {{ profile_user.full_name }}.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    <a href="{% url 'recruitment:candidate_job_board' %}" class="btn btn-sm btn-navy">Browse Published Jobs</a>
+    <a href="{% url 'recruitment:candidate_job_board' %}" class="btn btn-sm btn-action">Browse Published Jobs</a>
     <a href="{% url 'onboarding:candidate_offers_list' %}" class="btn btn-sm btn-outline-secondary">My Offers ({{ my_offers|length }})</a>
-    <a href="{% url 'recruitment:candidate_profile_edit' %}" class="btn btn-sm btn-outline-secondary">Update Profile &amp; Resume</a>
+    <a href="{% url 'recruitment:candidate_profile_edit' %}" class="btn btn-sm btn-outline-secondary">Profile &amp; Resume</a>
   </div>
 </div>
 
@@ -92,7 +92,7 @@
                 </td>
                 <td class="pe-3 text-end text-nowrap">
                   {% if iv.can_join %}
-                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-navy">Join Interview</a>
+                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-action">Join Interview</a>
                   {% endif %}
                   {% if iv.status != 'cancelled' %}
                     <a href="{% url 'interviews:download_interview_ics' iv.pk %}" class="btn btn-sm btn-outline-secondary">Add to Calendar</a>

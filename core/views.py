@@ -235,6 +235,19 @@ def hr_dashboard(request):
         .filter(status=OfferLetter.Status.ISSUED)
         .order_by("expiry_date")[:6]
     )
+    pending_offer_approvals_count = (
+        OfferLetter.objects.filter(organization=org, status=OfferLetter.Status.DRAFT).count()
+        if membership.is_senior_hr
+        else 0
+    )
+    pending_approvals_count = (
+        len(pending_final_approvals)
+        + len(pending_feedback_publication)
+        + pending_offer_approvals_count
+        + len(open_appeals)
+        if membership.is_senior_hr
+        else len(candidates_awaiting_decision) + len(feedback_awaiting_review)
+    )
     upcoming_joinings = list(
         scope_to_organization(
             OnboardingRecord.objects.select_related("candidate_profile", "application__job"),
@@ -270,6 +283,7 @@ def hr_dashboard(request):
             "open_clarifications": open_clarifications,
             "feedback_awaiting_review": feedback_awaiting_review,
             "pending_final_approvals": pending_final_approvals,
+            "pending_approvals_count": pending_approvals_count,
             "pending_feedback_publication": pending_feedback_publication,
             "open_appeals": open_appeals,
             "recent_hiring_decisions": recent_hiring_decisions,

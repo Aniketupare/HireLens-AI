@@ -29,13 +29,26 @@
   </div>
 {% endif %}
 
+<nav class="section-nav mb-3" aria-label="Candidate dossier sections">
+  <a href="#sec-overview" class="section-nav-link">Overview</a>
+  <a href="#sec-skills" class="section-nav-link">Skills</a>
+  <a href="#sec-applications" class="section-nav-link">Applications ({{ applications|length }})</a>
+  <a href="#sec-resume" class="section-nav-link">Resumes ({{ resumes|length }})</a>
+  <a href="#sec-timeline" class="section-nav-link">History ({{ timeline_page.paginator.count }})</a>
+  <a href="#sec-github" class="section-nav-link">GitHub</a>
+  <a href="#sec-interviews" class="section-nav-link">Interviews ({{ candidate_interviews|length }})</a>
+  <a href="#sec-decisions" class="section-nav-link">Decisions ({{ candidate_decisions|length }})</a>
+  <a href="#sec-offers" class="section-nav-link">Offers &amp; Onboarding</a>
+  <a href="#sec-notes" class="section-nav-link">Notes</a>
+</nav>
+
 <div class="row g-3">
   <div class="col-lg-7">
     <!-- 1. Overview -->
-    <section class="panel mb-3" aria-labelledby="section-overview">
-      <div class="panel-header">
+    <details id="sec-overview" class="panel mb-3" aria-labelledby="section-overview" open>
+      <summary class="panel-header">
         <h2 id="section-overview" class="panel-title">Overview</h2>
-      </div>
+      </summary>
       <div class="panel-body">
         <dl class="row small mb-2">
           <dt class="col-sm-3 text-muted">Source</dt>
@@ -75,13 +88,13 @@
           </ul>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- 2. Skills -->
-    <section class="panel mb-3" aria-labelledby="section-skills">
-      <div class="panel-header">
+    <details id="sec-skills" class="panel mb-3" aria-labelledby="section-skills" open>
+      <summary class="panel-header">
         <h2 id="section-skills" class="panel-title">Skills</h2>
-      </div>
+      </summary>
       <div class="panel-body">
         {% if candidate.technical_skills %}
           <div class="d-flex flex-wrap gap-1">
@@ -93,13 +106,13 @@
           <p class="small text-muted mb-0">No skills extracted or entered yet.</p>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- 3. Applications -->
-    <section class="panel mb-3" aria-labelledby="section-applications">
-      <div class="panel-header">
+    <details id="sec-applications" class="panel mb-3" aria-labelledby="section-applications" open>
+      <summary class="panel-header">
         <h2 id="section-applications" class="panel-title">Applications ({{ applications|length }})</h2>
-      </div>
+      </summary>
       <div class="panel-body p-0">
         {% if applications %}
           <div class="table-responsive">
@@ -155,13 +168,13 @@
           <div class="p-3 small text-muted">No job applications linked to this candidate yet.</div>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- 4. Resume Versions -->
-    <section class="panel mb-3" aria-labelledby="section-resume">
-      <div class="panel-header">
+    <details id="sec-resume" class="panel mb-3" aria-labelledby="section-resume" open>
+      <summary class="panel-header">
         <h2 id="section-resume" class="panel-title">Resume Versions ({{ resumes|length }})</h2>
-      </div>
+      </summary>
       <div class="panel-body">
         <form method="post" action="{% url 'recruitment:hr_candidate_upload_resume' candidate.pk %}" enctype="multipart/form-data" class="mb-3 pb-3 border-bottom">
           {% csrf_token %}
@@ -228,16 +241,16 @@
           <p class="small text-muted mb-0">No resume documents stored yet.</p>
         {% endif %}
       </div>
-    </section>
+    </details>
   </div>
 
   <div class="col-lg-5">
     <!-- 5. Recruitment History -->
-    <section class="panel mb-3" aria-labelledby="section-history">
-      <div class="panel-header d-flex align-items-center justify-content-between">
+    <details id="sec-timeline" class="panel mb-3" aria-labelledby="section-history" open>
+      <summary class="panel-header">
         <h2 id="section-history" class="panel-title">Recruitment History</h2>
-        <span class="small text-muted">{{ timeline_page.paginator.count }} event{{ timeline_page.paginator.count|pluralize }}</span>
-      </div>
+        <span class="small text-muted ms-auto">{{ timeline_page.paginator.count }} event{{ timeline_page.paginator.count|pluralize }}</span>
+      </summary>
       <div class="panel-body">
         <form method="get" class="d-flex flex-wrap gap-2 mb-3">
           <label for="historySearchInput" class="visually-hidden">Search timeline history</label>
@@ -290,13 +303,13 @@
           <p class="small text-muted mb-0">No history events recorded yet.</p>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- 6. Internal Notes -->
-    <section class="panel mb-3" aria-labelledby="section-notes">
-      <div class="panel-header">
+    <details id="sec-notes" class="panel mb-3" aria-labelledby="section-notes" open>
+      <summary class="panel-header">
         <h2 id="section-notes" class="panel-title">Internal Notes (Confidential HR Only)</h2>
-      </div>
+      </summary>
       <div class="panel-body">
         <form method="post" action="{% url 'recruitment:hr_candidate_add_note' candidate.pk %}" class="mb-3 pb-3 border-bottom">
           {% csrf_token %}
@@ -325,16 +338,16 @@
           <p class="small text-muted mb-0">No internal notes recorded yet.</p>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- GitHub Repository & Code Quality Analysis -->
-    <section class="panel mb-3" aria-labelledby="section-github">
-      <div class="panel-header d-flex align-items-center justify-content-between">
+    <details id="sec-github" class="panel mb-3" aria-labelledby="section-github" open>
+      <summary class="panel-header">
         <h2 id="section-github" class="panel-title">GitHub Analysis (Advisory)</h2>
-        <a href="{% url 'github_analyzer:hr_github_report' candidate.pk %}" class="small">Full report</a>
-      </div>
+        <a href="{% url 'github_analyzer:hr_github_report' candidate.pk %}" class="small ms-auto">Full report</a>
+      </summary>
       <div class="panel-body">
-        <form method="post" action="{% url 'github_analyzer:hr_trigger_github_analysis' candidate.pk %}" class="mb-3">
+        <form method="post" action="{% url 'github_analyzer:hr_trigger_github_analysis' candidate.pk %}" class="mb-3" data-ai-loading-form>
           {% csrf_token %}
           <div class="mb-2">
             <label for="{{ github_form.github_input.id_for_label }}" class="form-label small fw-medium mb-1">
@@ -342,7 +355,7 @@
             </label>
             {{ github_form.github_input }}
           </div>
-          <button type="submit" class="btn btn-sm btn-navy">
+          <button type="submit" class="btn btn-sm btn-action" data-loading-label="Analyzing repositories...">
             {% if latest_github %}Refresh GitHub Analysis{% else %}Analyze GitHub{% endif %}
           </button>
         </form>
@@ -364,14 +377,14 @@
           </p>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- Interviews & Panel Evaluations History -->
-    <section class="panel mb-3" aria-labelledby="section-interviews">
-      <div class="panel-header d-flex align-items-center justify-content-between">
+    <details id="sec-interviews" class="panel mb-3" aria-labelledby="section-interviews" open>
+      <summary class="panel-header">
         <h2 id="section-interviews" class="panel-title">Interviews &amp; Panel Evaluations ({{ candidate_interviews|length }})</h2>
-        <a href="{% url 'interviews:hr_schedule_interview' %}" class="small">Schedule</a>
-      </div>
+        <a href="{% url 'interviews:hr_schedule_interview' %}" class="small ms-auto">Schedule</a>
+      </summary>
       <div class="panel-body">
         {% if candidate_interviews %}
           {% for iv in candidate_interviews %}
@@ -407,18 +420,18 @@
           <p class="small text-muted mb-0">No interviews scheduled yet.</p>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- AI Candidate Overview -->
-    <section class="panel mb-3" aria-labelledby="section-ai-overview">
-      <div class="panel-header d-flex align-items-center justify-content-between">
+    <details id="sec-ai-overview" class="panel mb-3" aria-labelledby="section-ai-overview" open>
+      <summary class="panel-header">
         <h2 id="section-ai-overview" class="panel-title">AI Candidate Overview (Advisory Draft)</h2>
         {% if latest_overview %}
-          <span class="status-pill {% if latest_overview.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %}">
+          <span class="status-pill ms-auto {% if latest_overview.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %}">
             {{ latest_overview.get_generation_status_display }}
           </span>
         {% endif %}
-      </div>
+      </summary>
       <div class="panel-body small">
         <p class="text-muted mb-2">
           External AI disclosure: sends resume excerpt, skills, job requirements, and GitHub summary (never passwords, tokens, or emails) to Gemini with storage disabled. Missing GitHub profiles are treated neutrally.
@@ -462,13 +475,13 @@
           <p class="text-muted mb-0">No overview generated yet. Click Generate Candidate Overview when needed.</p>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- Decisions, Clarifications, Verified Feedback & Appeals Across Applications -->
-    <section class="panel mb-3" aria-labelledby="section-decisions-history">
-      <div class="panel-header">
+    <details id="sec-decisions" class="panel mb-3" aria-labelledby="section-decisions-history" open>
+      <summary class="panel-header">
         <h2 id="section-decisions-history" class="panel-title">Decisions, Feedback &amp; Appeals ({{ candidate_decisions|length }})</h2>
-      </div>
+      </summary>
       <div class="panel-body small">
         {% if candidate_decisions %}
           {% for dec in candidate_decisions %}
@@ -495,14 +508,14 @@
           <div><strong>Appeals:</strong> {{ candidate_appeals|length }} submitted.</div>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- Talent Pool & Future Hiring Readiness -->
-    <section class="panel mb-3" aria-labelledby="section-talent-pool">
-      <div class="panel-header d-flex justify-content-between align-items-center">
+    <details id="sec-talent-pool" class="panel mb-3" aria-labelledby="section-talent-pool" open>
+      <summary class="panel-header">
         <h2 id="section-talent-pool" class="panel-title">Talent Pool</h2>
-        <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="small">View Talent Pool</a>
-      </div>
+        <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="small ms-auto">View Talent Pool</a>
+      </summary>
       <div class="panel-body small">
         {% if active_talent_pool_entry %}
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
@@ -516,7 +529,7 @@
                 <div class="text-muted">Notes: {{ active_talent_pool_entry.internal_notes }}</div>
               {% endif %}
             </div>
-            <form method="post" action="{% url 'recruitment:hr_talent_pool_archive' active_talent_pool_entry.pk %}">
+            <form method="post" action="{% url 'recruitment:hr_talent_pool_archive' active_talent_pool_entry.pk %}" data-confirm="Archive this candidate's talent pool entry?">
               {% csrf_token %}
               <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Archive Entry</button>
             </form>
@@ -534,14 +547,14 @@
           </form>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     <!-- Offers & Employee Onboarding -->
-    <section class="panel" aria-labelledby="section-offers-onboarding">
-      <div class="panel-header d-flex justify-content-between align-items-center">
+    <details id="sec-offers" class="panel" aria-labelledby="section-offers-onboarding" open>
+      <summary class="panel-header">
         <h2 id="section-offers-onboarding" class="panel-title">Offer Letters &amp; Onboarding</h2>
-        <a href="{% url 'onboarding:hr_offers_list' %}" class="small">All Offers</a>
-      </div>
+        <a href="{% url 'onboarding:hr_offers_list' %}" class="small ms-auto">All Offers</a>
+      </summary>
       <div class="panel-body small">
         {% if candidate_offers %}
           {% for offer in candidate_offers %}
@@ -572,7 +585,7 @@
           </div>
         {% endif %}
       </div>
-    </section>
+    </details>
 
     {% if is_senior_hr %}
       <section class="panel mt-3 border-danger-subtle" aria-labelledby="section-data-erasure">
@@ -583,7 +596,7 @@
           <p class="text-muted mb-2">
             Permanently erases this candidate&apos;s profile, applications, protected resumes, joining files, evaluations, offers, and timeline events inside <strong>{{ candidate.organization.name }}</strong> only.
           </p>
-          <form method="post" action="{% url 'recruitment:hr_candidate_erase' candidate.pk %}" class="d-flex flex-wrap gap-2 align-items-center">
+          <form method="post" action="{% url 'recruitment:hr_candidate_erase' candidate.pk %}" class="d-flex flex-wrap gap-2 align-items-center" data-confirm="PERMANENT ACTION: Erase all candidate records in {{ candidate.organization.name }}? This cannot be undone.">
             {% csrf_token %}
             <label for="confirmErasureInput" class="visually-hidden">Confirm email or erase phrase</label>
             <input id="confirmErasureInput" type="text" name="confirm_erasure" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Type {{ candidate.email|default:'ERASE ' }}{% if not candidate.email %}{{ candidate.full_name }}{% endif %}" required>

@@ -78,7 +78,7 @@
                 <td><span class="status-pill status-neutral">{{ iv.get_status_display }}</span></td>
                 <td class="pe-3 text-end text-nowrap">
                   {% if iv.can_join %}
-                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-navy">Join Meeting</a>
+                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-action">Join Meeting</a>
                   {% endif %}
                   <a href="{% url 'interviews:download_interview_ics' iv.pk %}" class="btn btn-sm btn-outline-secondary">.ICS</a>
                   <a href="{% url 'interviews:interviewer_workspace' iv.pk %}" class="btn btn-sm btn-outline-secondary">Open Workspace</a>

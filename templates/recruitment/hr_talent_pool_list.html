@@ -90,7 +90,7 @@
               <td class="pe-3 text-end text-nowrap">
                 <a href="{% url 'recruitment:hr_candidate_detail' e.candidate_profile.pk %}" class="btn btn-sm btn-outline-secondary">History</a>
                 {% if e.status == 'active' %}
-                  <form method="post" action="{% url 'recruitment:hr_talent_pool_archive' e.pk %}" class="d-inline">
+                  <form method="post" action="{% url 'recruitment:hr_talent_pool_archive' e.pk %}" class="d-inline" data-confirm="Archive this talent pool entry?">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
                   </form>

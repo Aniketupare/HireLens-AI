@@ -13,7 +13,7 @@
 
 <section class="panel p-3 mb-3" aria-labelledby="cand-gh-trigger-heading">
   <h2 id="cand-gh-trigger-heading" class="visually-hidden">Analyze my GitHub profile</h2>
-  <form method="post" action="{% url 'github_analyzer:candidate_trigger_github_analysis' %}" class="row g-2 align-items-end">
+  <form method="post" action="{% url 'github_analyzer:candidate_trigger_github_analysis' %}" class="row g-2 align-items-end" data-ai-loading-form>
     {% csrf_token %}
     <div class="col-md-8">
       <label for="{{ trigger_form.github_input.id_for_label }}" class="form-label small fw-medium mb-1">
@@ -22,7 +22,7 @@
       {{ trigger_form.github_input }}
     </div>
     <div class="col-md-4">
-      <button type="submit" class="btn btn-sm btn-navy">
+      <button type="submit" class="btn btn-sm btn-action" data-loading-label="Analyzing repositories...">
         {% if analysis %}Refresh Analysis{% else %}Analyze My GitHub{% endif %}
       </button>
     </div>

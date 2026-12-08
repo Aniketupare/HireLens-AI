@@ -20,6 +20,8 @@
 - [Database Schema](DATABASE_SCHEMA.md) — MongoDB collections, embedded models, references, and indexes.
 - [Development Plan](DEVELOPMENT_PLAN.md) — Phased implementation checklist and milestones.
 - [QA Report](QA_REPORT.md) — Phase 9A end-to-end verification, issues discovered, fixes, and test counts.
+- [UI Review](UI_REVIEW.md) — Phase 9B visual design system polish, simplified dashboards, and 4-viewport Chrome verification.
+- [API Verification](API_VERIFICATION.md) — External Gemini, Daily.co, and GitHub API configuration status and free-tier setup guide.
 - [Feature Verification](FEATURE_VERIFICATION.md) — Requirement-by-requirement verification matrix against `PROJECT_SPEC.md`.
 - [Security Review](SECURITY_REVIEW.md) — Multi-tenancy, RBAC, upload/SSRF/XSS/redirect, and Admin lockdown review.
 - [Manual Testing Guide](MANUAL_TESTING.md) — Role-based manual verification checklist.

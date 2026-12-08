@@ -91,7 +91,7 @@
                 {% endif %}
               </td>
               <td class="pe-3 text-end">
-                <form method="post" action="{% url 'accounts:toggle_organization_status' org.pk %}" class="d-inline">
+                <form method="post" action="{% url 'accounts:toggle_organization_status' org.pk %}" class="d-inline" {% if org.is_active %}data-confirm="Deactivate organization '{{ org.name }}'? Active members will lose access until reactivated."{% endif %}>
                   {% csrf_token %}
                   <button type="submit" class="btn btn-sm btn-outline-secondary">
                     {% if org.is_active %}Deactivate{% else %}Activate{% endif %}
