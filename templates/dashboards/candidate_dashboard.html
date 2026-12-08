@@ -1,65 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Candidate Dashboard | HireLens AI<div class="row g-3 mt-1">
-  <div class="col-lg-6">
-    <section class="panel" aria-labelledby="cand-offers-heading">
-      <div class="panel-header d-flex justify-content-between align-items-center">
-        <h2 id="cand-offers-heading" class="panel-title">My Offer Letters ({{ my_offers|length }})</h2>
-        <a href="{% url 'onboarding:candidate_offers_list' %}" class="small">View All</a>
-      </div>
-      <div class="panel-body small">
-        {% if my_offers %}
-          <ul class="list-unstyled mb-0">
-            {% for offer in my_offers %}
-              <li class="pb-2 mb-2 border-bottom">
-                <div class="d-flex justify-content-between align-items-center">
-                  <strong>{{ offer.organization.name }} &mdash; {{ offer.job_title }}</strong>
-                  <span class="status-pill {% if offer.status == 'accepted' %}status-ready{% elif offer.status == 'issued' %}status-warn{% else %}status-muted{% endif %}">{{ offer.get_status_display }}</span>
-                </div>
-                <div class="text-muted">{{ offer.reference_number }} &bull; {{ offer.currency }} {{ offer.compensation_amount }}</div>
-                <div class="mt-1">
-                  <a href="{% url 'onboarding:candidate_offer_detail' offer.pk %}" class="me-2">Review &amp; Respond</a>
-                  {% if offer.pdf_file %}
-                    <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}">Download PDF</a>
-                  {% endif %}
-                </div>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="text-muted mb-0">Issued offer letters will appear here once finalized by hiring teams.</p>
-        {% endif %}
-      </div>
-    </section>
-  </div>
-
-  <div class="col-lg-6">
-    <section class="panel" aria-labelledby="cand-onboarding-heading">
-      <div class="panel-header">
-        <h2 id="cand-onboarding-heading" class="panel-title">Onboarding &amp; Joining Progress ({{ my_onboardings|length }})</h2>
-      </div>
-      <div class="panel-body small">
-        {% if my_onboardings %}
-          <ul class="list-unstyled mb-0">
-            {% for ob in my_onboardings %}
-              <li class="pb-2 mb-2 border-bottom">
-                <div class="d-flex justify-content-between align-items-center">
-                  <strong>{{ ob.organization.name }} &mdash; {{ ob.offer_letter.job_title }}</strong>
-                  <span class="status-pill {% if ob.status == 'completed' or ob.status == 'joining_confirmed' %}status-ready{% else %}status-warn{% endif %}">{{ ob.get_status_display }}</span>
-                </div>
-                <div class="text-muted">Joining Date: {{ ob.joining_date|date:"Y-m-d"|default:"TBD" }} &bull; Checklist: {{ ob.progress_percent }}%</div>
-                <a href="{% url 'onboarding:candidate_onboarding_detail' ob.pk %}">Open Checklist &amp; Joining Documents</a>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="text-muted mb-0">After accepting an offer, your onboarding checklist and joining document requests will appear here.</p>
-        {% endif %}
-      </div>
-    </section>
-  </div>
-</div>
-{% endblock %}
+{% block title %}Candidate Dashboard | HireLens AI{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">

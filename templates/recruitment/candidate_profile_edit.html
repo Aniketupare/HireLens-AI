@@ -3,11 +3,14 @@
 {% block title %}My Profile &amp; Resume | HireLens AI{% endblock %}
 
 {% block content %}
-<div class="mb-3">
-  <h1 class="page-title">Candidate Profile &amp; Resume</h1>
-  <p class="page-subtitle mb-0">
-    Profile completion: <strong>{{ personal_profile.completion_percentage }}%</strong>
-  </p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="page-title">Candidate Profile &amp; Resume</h1>
+    <p class="page-subtitle mb-0">
+      Profile completion: <strong>{{ personal_profile.completion_percentage }}%</strong>
+    </p>
+  </div>
+  <a href="{% url 'recruitment:candidate_data_export' %}" class="btn btn-sm btn-outline-secondary">Export My Data (JSON)</a>
 </div>
 
 <div class="row g-3">

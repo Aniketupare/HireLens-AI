@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.models import Invitation, OrganizationMembership
@@ -466,7 +467,11 @@ def mark_notification_read(request, notification_id):
     if not notif.is_read:
         notif.is_read = True
         notif.save(update_fields=["is_read"])
-    if notif.action_url:
+    if notif.action_url and url_has_allowed_host_and_scheme(
+        notif.action_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
         return redirect(notif.action_url)
     return redirect("core:notifications_list")
 

@@ -12,12 +12,17 @@
 - **Grounded Gemini AI Assistance (Phase 6):** Candidate overviews, skill gap analysis, natural-language resume search, adaptive follow-up question suggestions, and HR-verified feedback drafts via the official `google-genai` SDK.
 - **Hiring Decisions, Verified Feedback & Appeals (Phase 7):** Panel recommendations with draft/revision support, confidential HR-interviewer clarification threads, Senior-HR-only final approvals (including pre-interview rejections) with ATS bypass prevention, human-verified feedback publication gate, candidate appeals, and searchable candidate timelines preserving reapplications.
 - **Talent Pool, Digital Offers & Onboarding (Phase 8):** Organization-scoped talent pool management, Senior-HR-approved digital offer letters with frozen snapshots and protected ReportLab PDFs, candidate accept/decline/expiry handling, joining checklists, protected demo joining document review, HR joining confirmation (`HIRED`), and integrated role dashboards.
+- **Privacy Controls & Phase 9A Audit:** Candidate self-service JSON export, Senior HR candidate dossier export, authorized organization-scoped candidate data erasure (`PROTECTED_UPLOADS_ROOT` cleanup + `CandidateTimelineEvent.authorized_erase()`), open-redirect/SSRF hardening, and Admin workflow field locks.
 
 ## Documentation Index
 
 - [Project Specification](PROJECT_SPEC.md) — Complete functional requirements, guardrails, app architecture, role permission matrix, and recruitment workflow.
 - [Database Schema](DATABASE_SCHEMA.md) — MongoDB collections, embedded models, references, and indexes.
 - [Development Plan](DEVELOPMENT_PLAN.md) — Phased implementation checklist and milestones.
+- [QA Report](QA_REPORT.md) — Phase 9A end-to-end verification, issues discovered, fixes, and test counts.
+- [Feature Verification](FEATURE_VERIFICATION.md) — Requirement-by-requirement verification matrix against `PROJECT_SPEC.md`.
+- [Security Review](SECURITY_REVIEW.md) — Multi-tenancy, RBAC, upload/SSRF/XSS/redirect, and Admin lockdown review.
+- [Manual Testing Guide](MANUAL_TESTING.md) — Role-based manual verification checklist.
 
 ## Local Setup
 

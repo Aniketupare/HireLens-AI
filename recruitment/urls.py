@@ -50,6 +50,16 @@ urlpatterns = [
         views.hr_candidate_upload_resume,
         name="hr_candidate_upload_resume",
     ),
+    path(
+        "workspace/candidates/<object_id:candidate_id>/export/",
+        views.hr_candidate_export,
+        name="hr_candidate_export",
+    ),
+    path(
+        "workspace/candidates/<object_id:candidate_id>/erase/",
+        views.hr_candidate_erase,
+        name="hr_candidate_erase",
+    ),
     path("workspace/resumes/bulk-upload/", views.hr_bulk_resume_upload, name="hr_bulk_resume_upload"),
     # Talent Pool Management
     path("workspace/talent-pool/", views.hr_talent_pool_list, name="hr_talent_pool_list"),
@@ -71,6 +81,7 @@ urlpatterns = [
     path("jobs/<object_id:job_id>/", views.candidate_job_detail, name="candidate_job_detail"),
     path("jobs/<object_id:job_id>/apply/", views.candidate_job_apply, name="candidate_job_apply"),
     path("candidate/profile/", views.candidate_profile_edit, name="candidate_profile_edit"),
+    path("candidate/data-export/", views.candidate_data_export, name="candidate_data_export"),
     path("candidate/applications/", views.candidate_applications, name="candidate_applications"),
     path(
         "candidate/applications/<object_id:application_id>/",

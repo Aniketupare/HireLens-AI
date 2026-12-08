@@ -5,9 +5,10 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.models import OrganizationMembership
@@ -307,6 +308,17 @@ def hr_applicant_list(request, job_id=None):
     )
 
 
+def _safe_next_url(request, fallback: str) -> str:
+    candidate_url = request.POST.get("next") or request.META.get("HTTP_REFERER") or ""
+    if candidate_url and url_has_allowed_host_and_scheme(
+        candidate_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return candidate_url
+    return fallback
+
+
 @require_POST
 @org_role_required(
     OrganizationMembership.Role.SENIOR_HR,
@@ -320,14 +332,14 @@ def hr_application_status_update(request, application_id):
         pk=application_id,
     )
     form = ApplicationStatusUpdateForm(request.POST, application=application)
-    next_url = request.POST.get("next") or request.META.get("HTTP_REFERER")
+    next_url = _safe_next_url(request, "recruitment:hr_applicant_list")
 
     if not form.is_valid():
         messages.error(
             request,
             "Requested status transition is not permitted in the current recruitment stage.",
         )
-        return redirect(next_url or "recruitment:hr_applicant_list")
+        return redirect(next_url)
 
     old_status = application.status
     new_status = form.cleaned_data["status"]
@@ -335,7 +347,7 @@ def hr_application_status_update(request, application_id):
 
     if not application.can_hr_transition_to(new_status):
         messages.error(request, "Requested status transition is not permitted.")
-        return redirect(next_url or "recruitment:hr_applicant_list")
+        return redirect(next_url)
 
     application.status = new_status
     application.is_shortlisted = new_status == JobApplication.Status.SHORTLISTED
@@ -371,7 +383,7 @@ def hr_application_status_update(request, application_id):
         request,
         f"Updated {application.candidate_profile.full_name} to {application.get_status_display()}.",
     )
-    return redirect(next_url or "recruitment:hr_applicant_list")
+    return redirect(next_url)
 
 
 @require_POST
@@ -386,10 +398,10 @@ def hr_shortlist_toggle(request, application_id):
         org,
         pk=application_id,
     )
-    next_url = request.POST.get("next") or request.META.get("HTTP_REFERER")
+    next_url = _safe_next_url(request, "recruitment:hr_applicant_list")
     if not application.can_hr_transition_to(JobApplication.Status.SHORTLISTED):
         messages.error(request, "This application cannot be shortlisted from its current stage.")
-        return redirect(next_url or "recruitment:hr_applicant_list")
+        return redirect(next_url)
 
     old_status = application.status
     application.status = JobApplication.Status.SHORTLISTED
@@ -410,7 +422,7 @@ def hr_shortlist_toggle(request, application_id):
         is_candidate_visible=True,
     )
     messages.success(request, f"{application.candidate_profile.full_name} shortlisted.")
-    return redirect(next_url or "recruitment:hr_applicant_list")
+    return redirect(next_url)
 
 
 @org_role_required(
@@ -504,11 +516,16 @@ def hr_candidate_detail(request, candidate_id):
         app.status_form = ApplicationStatusUpdateForm(application=app)
 
     event_type_filter = request.GET.get("event_type", "").strip()
+    timeline_q = request.GET.get("timeline_q", "").strip()
     timeline_qs = CandidateTimelineEvent.objects.filter(
         organization=org, candidate_profile=candidate
     )
     if event_type_filter in CandidateTimelineEvent.EventType.values:
         timeline_qs = timeline_qs.filter(event_type=event_type_filter)
+    if timeline_q:
+        timeline_qs = timeline_qs.filter(
+            Q(event_title__icontains=timeline_q) | Q(event_description__icontains=timeline_q)
+        )
     timeline_paginator = Paginator(timeline_qs.order_by("-created_at"), 10)
     timeline_page = timeline_paginator.get_page(request.GET.get("history_page"))
 
@@ -593,6 +610,7 @@ def hr_candidate_detail(request, candidate_id):
             "applications": applications,
             "timeline_page": timeline_page,
             "event_type_filter": event_type_filter,
+            "timeline_q": timeline_q,
             "event_type_choices": CandidateTimelineEvent.EventType.choices,
             "internal_notes": internal_notes,
             "note_form": InternalNoteForm(),
@@ -1259,11 +1277,13 @@ def hr_talent_pool_list(request):
         Job.objects.filter(organization=org, status=Job.Status.PUBLISHED).order_by("-created_at")
     )
     all_org_jobs = list(Job.objects.filter(organization=org).order_by("-created_at"))
+    entries_page = Paginator(entries, 15).get_page(request.GET.get("page"))
     return render(
         request,
         "recruitment/hr_talent_pool_list.html",
         {
-            "entries": entries,
+            "entries": entries_page,
+            "page_obj": entries_page,
             "q": q,
             "skill_filter": skill_filter,
             "job_filter": job_filter,
@@ -1357,5 +1377,265 @@ def hr_talent_pool_archive(request, entry_id):
             is_candidate_visible=False,
         )
         messages.info(request, f"Archived {entry.candidate_profile.full_name} from talent pool.")
-    next_url = request.POST.get("next") or request.META.get("HTTP_REFERER")
-    return redirect(next_url or "recruitment:hr_talent_pool_list")
+    return redirect(_safe_next_url(request, "recruitment:hr_talent_pool_list"))
+
+
+@candidate_access_required
+def candidate_data_export(request):
+    """Export the authenticated candidate's own portable data & candidate-visible history as JSON."""
+    from onboarding.models import JoiningDocument, OfferLetter, OnboardingRecord
+
+    personal_profile = get_or_create_personal_profile(request.user)
+    personal_resumes = list(
+        ResumeDocument.objects.filter(personal_profile=personal_profile, organization__isnull=True)
+        .order_by("-version_number")
+        .values("version_number", "original_filename", "file_type", "processing_status", "extraction_source", "created_at")
+    )
+    apps = list(
+        JobApplication.objects.select_related("organization", "job")
+        .filter(candidate_profile__user=request.user)
+        .order_by("-applied_at")
+    )
+    app_exports = []
+    for app in apps:
+        feedback = CandidateFeedback.objects.filter(application=app, is_published=True).first()
+        offer = (
+            OfferLetter.objects.filter(
+                application=app,
+                status__in=[
+                    OfferLetter.Status.ISSUED,
+                    OfferLetter.Status.ACCEPTED,
+                    OfferLetter.Status.DECLINED,
+                    OfferLetter.Status.EXPIRED,
+                    OfferLetter.Status.WITHDRAWN,
+                ],
+                issued_at__isnull=False,
+            )
+            .order_by("-version_number")
+            .first()
+        )
+        onboarding = OnboardingRecord.objects.filter(application=app).first()
+        joining_docs = (
+            list(
+                JoiningDocument.objects.filter(onboarding=onboarding).values(
+                    "title", "category", "original_filename", "review_status", "version_number"
+                )
+            )
+            if onboarding
+            else []
+        )
+        visible_events = list(
+            CandidateTimelineEvent.objects.filter(
+                application=app, is_candidate_visible=True
+            )
+            .order_by("-created_at")
+            .values("event_type", "event_title", "event_description", "new_status", "created_at")
+        )
+        app_exports.append(
+            {
+                "organization": app.organization.name,
+                "job_title": app.job.title,
+                "status": app.status,
+                "applied_at": app.applied_at.isoformat(),
+                "matched_skills": app.matched_skills,
+                "published_feedback": (
+                    {
+                        "outcome_label": feedback.outcome_label,
+                        "strengths": feedback.strengths,
+                        "areas_for_improvement": feedback.areas_for_improvement,
+                        "outcome_explanation": feedback.outcome_explanation,
+                        "actionable_suggestions": feedback.actionable_suggestions,
+                        "published_at": feedback.published_at.isoformat() if feedback.published_at else None,
+                    }
+                    if feedback
+                    else None
+                ),
+                "offer": (
+                    {
+                        "reference_number": offer.reference_number,
+                        "job_title": offer.job_title,
+                        "status": offer.status,
+                        "compensation_amount": offer.compensation_amount,
+                        "currency": offer.currency,
+                        "joining_date": offer.joining_date.isoformat(),
+                    }
+                    if offer
+                    else None
+                ),
+                "onboarding": (
+                    {
+                        "status": onboarding.status,
+                        "joining_date": onboarding.joining_date.isoformat(),
+                        "progress_percent": onboarding.progress_percent(),
+                        "joining_documents": joining_docs,
+                    }
+                    if onboarding
+                    else None
+                ),
+                "candidate_visible_timeline": visible_events,
+            }
+        )
+
+    payload = {
+        "exported_at": timezone.now().isoformat(),
+        "account": {
+            "email": request.user.email,
+            "full_name": request.user.full_name,
+            "phone": request.user.phone,
+        },
+        "personal_profile": {
+            "location": personal_profile.location,
+            "professional_summary": personal_profile.professional_summary,
+            "technical_skills": personal_profile.technical_skills,
+            "education": personal_profile.education,
+            "experience": personal_profile.experience,
+            "projects": personal_profile.projects,
+            "github_url": personal_profile.github_url,
+            "linkedin_url": personal_profile.linkedin_url,
+            "portfolio_url": personal_profile.portfolio_url,
+        },
+        "personal_resumes": personal_resumes,
+        "applications": app_exports,
+    }
+    response = JsonResponse(payload, json_dumps_params={"indent": 2, "default": str})
+    response["Content-Disposition"] = 'attachment; filename="hirelens-candidate-data.json"'
+    return response
+
+
+@org_role_required(OrganizationMembership.Role.SENIOR_HR)
+def hr_candidate_export(request, candidate_id):
+    """Senior HR export of a single organization-scoped candidate dossier."""
+    from onboarding.models import JoiningDocument, OfferLetter, OnboardingRecord
+
+    org = request.active_org
+    candidate = get_org_object_or_404(CandidateProfile, org, pk=candidate_id)
+    payload = {
+        "exported_at": timezone.now().isoformat(),
+        "organization": org.name,
+        "candidate": {
+            "id": str(candidate.pk),
+            "full_name": candidate.full_name,
+            "email": candidate.email,
+            "phone": candidate.phone,
+            "location": candidate.location,
+            "technical_skills": candidate.technical_skills,
+            "experience": candidate.experience,
+            "education": candidate.education,
+            "github_url": candidate.github_url,
+            "source": candidate.source,
+        },
+        "resumes": list(
+            ResumeDocument.objects.filter(organization=org, candidate_profile=candidate)
+            .order_by("-version_number")
+            .values("version_number", "original_filename", "file_type", "processing_status", "extraction_source", "created_at")
+        ),
+        "applications": list(
+            JobApplication.objects.filter(organization=org, candidate_profile=candidate)
+            .order_by("-applied_at")
+            .values("id", "job__title", "status", "skill_match_percent", "applied_at")
+        ),
+        "decisions": list(
+            HiringDecision.objects.filter(organization=org, candidate_profile=candidate)
+            .values("decision", "status", "decision_reason", "approved_at")
+        ),
+        "offers": list(
+            OfferLetter.objects.filter(organization=org, candidate_profile=candidate)
+            .values("reference_number", "job_title", "status", "version_number", "joining_date", "issued_at")
+        ),
+        "onboardings": list(
+            OnboardingRecord.objects.filter(organization=org, candidate_profile=candidate)
+            .values("status", "joining_date", "joining_confirmed_at", "completed_at")
+        ),
+        "joining_documents": list(
+            JoiningDocument.objects.filter(organization=org, candidate_profile=candidate)
+            .values("title", "category", "review_status", "version_number")
+        ),
+        "internal_notes": list(
+            InternalNote.objects.filter(organization=org, candidate_profile=candidate)
+            .order_by("-created_at")
+            .values("author_name", "content", "created_at")
+        ),
+        "timeline": list(
+            CandidateTimelineEvent.objects.filter(organization=org, candidate_profile=candidate)
+            .order_by("-created_at")
+            .values("event_type", "event_title", "event_description", "previous_status", "new_status", "responsible_user_name", "created_at")
+        ),
+    }
+    response = JsonResponse(payload, json_dumps_params={"indent": 2, "default": str})
+    response["Content-Disposition"] = f'attachment; filename="candidate-{candidate.pk}-export.json"'
+    return response
+
+
+@require_POST
+@org_role_required(OrganizationMembership.Role.SENIOR_HR)
+def hr_candidate_erase(request, candidate_id):
+    """
+    Authorized Senior HR erasure of an organization-scoped candidate record,
+    removing protected files on disk and invoking CandidateTimelineEvent.authorized_erase()
+    strictly within the active organization without disturbing other organizations.
+    """
+    from interviews.models import InterviewEvaluation, InterviewNote
+    from onboarding.models import JoiningDocument, OfferLetter, OnboardingRecord
+
+    org = request.active_org
+    candidate = get_org_object_or_404(CandidateProfile, org, pk=candidate_id)
+    expected_confirm = (candidate.email or f"ERASE {candidate.full_name}").strip().lower()
+    supplied_confirm = (request.POST.get("confirm_erasure") or "").strip().lower()
+    if supplied_confirm != expected_confirm:
+        messages.error(
+            request,
+            f"Confirmation mismatch. Enter '{candidate.email or f'ERASE {candidate.full_name}'}' to confirm erasure.",
+        )
+        return redirect("recruitment:hr_candidate_detail", candidate_id=candidate.pk)
+
+    candidate_name = candidate.full_name
+
+    # Delete protected files in PROTECTED_UPLOADS_ROOT cleanly before removing DB records
+    for doc in JoiningDocument.objects.filter(organization=org, candidate_profile=candidate):
+        if doc.file:
+            doc.file.delete(save=False)
+        doc.delete()
+    for offer in OfferLetter.objects.filter(organization=org, candidate_profile=candidate):
+        if offer.pdf_file:
+            offer.pdf_file.delete(save=False)
+    for resume in ResumeDocument.objects.filter(organization=org, candidate_profile=candidate):
+        if resume.file:
+            resume.file.delete(save=False)
+        resume.delete()
+
+    # Materialize flat IDs so every MongoDB delete runs strictly on a single collection (no cross-collection join deletes)
+    app_ids = list(
+        JobApplication.objects.filter(organization=org, candidate_profile=candidate).values_list("pk", flat=True)
+    )
+    iv_ids = list(
+        Interview.objects.filter(organization=org, candidate_profile=candidate).values_list("pk", flat=True)
+    )
+
+    # Delete org-scoped relational artifacts cleanly
+    OnboardingRecord.objects.filter(organization=org, candidate_profile=candidate).delete()
+    OfferLetter.objects.filter(organization=org, candidate_profile=candidate).delete()
+    CandidateAppeal.objects.filter(organization=org, candidate_profile=candidate).delete()
+    HiringDecision.objects.filter(organization=org, candidate_profile=candidate).delete()
+    if app_ids:
+        CandidateFeedback.objects.filter(organization=org, application_id__in=app_ids).delete()
+        ClarificationThread.objects.filter(organization=org, application_id__in=app_ids).delete()
+    if iv_ids:
+        InterviewEvaluation.objects.filter(organization=org, interview_id__in=iv_ids).delete()
+        InterviewNote.objects.filter(organization=org, interview_id__in=iv_ids).delete()
+        InterviewAssignment.objects.filter(organization=org, interview_id__in=iv_ids).delete()
+        Interview.objects.filter(organization=org, pk__in=iv_ids).delete()
+    AIArtifact.objects.filter(organization=org, candidate_profile=candidate).delete()
+    GitHubAnalysis.objects.filter(organization=org, candidate_profile=candidate).delete()
+    TalentPoolEntry.objects.filter(organization=org, candidate_profile=candidate).delete()
+    InternalNote.objects.filter(organization=org, candidate_profile=candidate).delete()
+    JobApplication.objects.filter(organization=org, candidate_profile=candidate).delete()
+    CandidateTimelineEvent.objects.filter(
+        organization=org, candidate_profile=candidate
+    ).authorized_erase()
+    candidate.delete()
+
+    messages.success(
+        request,
+        f"Authorized erasure completed for {candidate_name} inside {org.name} (protected files and records removed).",
+    )
+    return redirect("recruitment:hr_candidate_list")

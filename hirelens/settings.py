@@ -29,12 +29,20 @@ def _env_list(name: str, default: str = "") -> list[str]:
 
 DEBUG = _env_bool("DJANGO_DEBUG", default=True)
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
+_INSECURE_KEY_PREFIXES = ("replace-with-", "dev-only-", "django-insecure-", "change-me", "<")
 if not SECRET_KEY:
     if DEBUG:
         SECRET_KEY = "dev-only-insecure-secret-key-change-in-production"
     else:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY environment variable must be set when DEBUG is False.")
+elif not DEBUG and (
+    len(SECRET_KEY) < 32
+    or any(SECRET_KEY.lower().startswith(prefix) for prefix in _INSECURE_KEY_PREFIXES)
+):
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY must be a unique high-entropy key (>=32 chars) when DEBUG is False."
+    )
 
 ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = _env_list(
@@ -206,9 +214,14 @@ GITHUB_COMMIT_WINDOW_DAYS = int(os.getenv("GITHUB_COMMIT_WINDOW_DAYS", "90"))
 GITHUB_REFRESH_COOLDOWN_SECONDS = int(os.getenv("GITHUB_REFRESH_COOLDOWN_SECONDS", "60"))
 
 # Production HTTPS / proxy hardening (Render terminates TLS at proxy)
+SESSION_COOKIE_HTTPONLY = True
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=True)
+    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
     X_FRAME_OPTIONS = "DENY"

@@ -101,9 +101,18 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ---
 
-## Phase 9: Hardening, Render Deployment & Final Verification
+## Phase 9A: Application Audit, E2E Testing, Security Review & Cleanup (Completed)
 
-- [ ] Configure `render.yaml` / build script (`collectstatic`, `migrate`), Gunicorn, WhiteNoise, and persistent disk `MEDIA_ROOT`
-- [ ] Verify production security settings (`DEBUG=False`, HTTPS headers, CSRF, secret env validation)
-- [ ] Run full automated test suite, `manage.py check --deploy`, and manual end-to-end smoke walkthrough
-- [ ] Update documentation with live deployment instructions and final status
+- [x] Audit full codebase, URLs, forms, templates, migrations, and admin against `PROJECT_SPEC.md` (`FEATURE_VERIFICATION.md`)
+- [x] Fix open-redirect vulnerabilities, candidate dashboard `<title>` markup leak, HR dashboard raw `[]` card display, resume action button clipping, and post-issue withdrawn offer visibility
+- [x] Implement missing scope items: candidate self-service JSON export (`candidate_data_export`), Senior HR candidate dossier JSON export (`hr_candidate_export`), Senior HR authorized erasure (`hr_candidate_erase`), and timeline keyword search (`timeline_q`)
+- [x] Harden production startup secret key checks (`DEBUG=False`), GitHub API SSRF/redirect guards, and Django Admin workflow field locks (`SECURITY_REVIEW.md`)
+- [x] Execute real Chrome CDP end-to-end 35-step walkthrough + rejection/appeal + reapplication + desktop & mobile viewport screenshots (`QA_REPORT.md`, `MANUAL_TESTING.md`)
+- [x] Expand and run full automated regression suite against isolated MongoDB test DB (`hirelens_ai_test`)
+
+---
+
+## Phase 9B: Render Deployment & Production Smoke Verification (Pending)
+
+- [ ] Configure `render.yaml` / build script (`collectstatic`, `migrate`), Gunicorn, WhiteNoise, and persistent disk `MEDIA_ROOT` / `PROTECTED_UPLOADS_ROOT`
+- [ ] Run initial `migrate`, `createsuperuser`, and production security verification (`DEBUG=False`, HTTPS, real API keys) on live host

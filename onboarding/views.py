@@ -4,6 +4,7 @@ from pathlib import Path
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -67,7 +68,7 @@ def _authorize_offer_participant(request, offer_id) -> tuple[OfferLetter, bool]:
             OfferLetter.Status.ACCEPTED,
             OfferLetter.Status.DECLINED,
             OfferLetter.Status.EXPIRED,
-        }:
+        } or (offer.status == OfferLetter.Status.WITHDRAWN and offer.issued_at is not None):
             return offer, False
         raise PermissionDenied("This offer has not been issued yet.")
 
@@ -104,12 +105,11 @@ def _authorize_joining_doc_participant(request, doc_id) -> tuple[JoiningDocument
 )
 def hr_offers_list(request):
     org = request.active_org
-    offers = list(
-        scope_to_organization(
-            OfferLetter.objects.select_related("candidate_profile", "application__job", "approved_by"),
-            org,
-        ).order_by("-updated_at")
-    )
+    offers_qs = scope_to_organization(
+        OfferLetter.objects.select_related("candidate_profile", "application__job", "approved_by"),
+        org,
+    ).order_by("-updated_at")
+    offers_page = Paginator(list(offers_qs), 15).get_page(request.GET.get("page"))
     eligible_applications = list(
         scope_to_organization(
             JobApplication.objects.select_related("job", "candidate_profile"),
@@ -122,7 +122,8 @@ def hr_offers_list(request):
         request,
         "onboarding/hr_offers_list.html",
         {
-            "offers": offers,
+            "offers": offers_page,
+            "page_obj": offers_page,
             "eligible_applications": eligible_applications,
             "membership": request.active_membership,
         },
@@ -307,18 +308,17 @@ def hr_offer_detail(request, offer_id):
 )
 def hr_onboarding_list(request):
     org = request.active_org
-    records = list(
-        scope_to_organization(
-            OnboardingRecord.objects.select_related(
-                "candidate_profile", "application__job", "offer_letter"
-            ).prefetch_related("documents"),
-            org,
-        ).order_by("joining_date")
-    )
+    records_qs = scope_to_organization(
+        OnboardingRecord.objects.select_related(
+            "candidate_profile", "application__job", "offer_letter"
+        ).prefetch_related("documents"),
+        org,
+    ).order_by("joining_date")
+    records_page = Paginator(list(records_qs), 15).get_page(request.GET.get("page"))
     return render(
         request,
         "onboarding/hr_onboarding_list.html",
-        {"records": records},
+        {"records": records_page, "page_obj": records_page},
     )
 
 

@@ -8,6 +8,7 @@ from .models import (
     Job,
     JobApplication,
     ResumeDocument,
+    TalentPoolEntry,
 )
 
 
@@ -40,6 +41,13 @@ class ResumeDocumentAdmin(admin.ModelAdmin):
 class JobApplicationAdmin(admin.ModelAdmin):
     list_display = ["candidate_profile", "job", "organization", "status", "is_shortlisted", "applied_at"]
     list_filter = ["status", "is_shortlisted"]
+    readonly_fields = ["status", "is_shortlisted"]
+
+
+@admin.register(TalentPoolEntry)
+class TalentPoolEntryAdmin(admin.ModelAdmin):
+    list_display = ["candidate_profile", "organization", "status", "added_by", "updated_at"]
+    list_filter = ["status"]
 
 
 @admin.register(InternalNote)

@@ -59,12 +59,25 @@ class GitHubClient:
             self.session.headers["Authorization"] = f"Bearer {self.token}"
 
     def _get(self, path: str, *, params=None, raw: bool = False):
+        if not path.startswith("/") or ".." in path or "@" in path:
+            raise GitHubAPIError("Rejected unsafe GitHub API path.")
+        if not self.base_url.startswith("https://api.github.com"):
+            raise GitHubAPIError("GitHub API base URL must stay pinned to https://api.github.com.")
         url = f"{self.base_url}{path}"
         headers = {"Accept": "application/vnd.github.raw+json"} if raw else {}
         try:
-            resp = self.session.get(url, params=params, headers=headers, timeout=self.timeout)
+            resp = self.session.get(
+                url,
+                params=params,
+                headers=headers,
+                timeout=self.timeout,
+                allow_redirects=False,
+            )
         except requests.RequestException as exc:
             raise GitHubAPIError("Unable to connect to GitHub API.") from exc
+
+        if 300 <= resp.status_code < 400:
+            raise GitHubAPIError("Unexpected redirect from GitHub API blocked.")
 
         if resp.status_code == 404:
             raise GitHubNotFoundError("GitHub resource not found.")

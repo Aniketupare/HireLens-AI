@@ -58,6 +58,7 @@ class InterviewNoteAdmin(admin.ModelAdmin):
 class InterviewEvaluationAdmin(admin.ModelAdmin):
     list_display = ["interview", "interviewer", "recommendation", "is_draft", "submitted_at"]
     list_filter = ["recommendation", "is_draft"]
+    readonly_fields = ["recommendation", "recommendation_reason", "is_draft", "submitted_at"]
 
 
 @admin.register(ClarificationThread)

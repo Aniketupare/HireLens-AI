@@ -1,6 +1,11 @@
 from datetime import timedelta
 from decimal import Decimal
+import json
+import os
+import subprocess
+import sys
 import tempfile
+from unittest.mock import MagicMock
 
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -11,8 +16,9 @@ from django.utils import timezone
 
 from accounts.models import Organization, OrganizationMembership, User
 from core.models import Notification
+from github_analyzer.services import GitHubAPIError, GitHubClient
 from interviews.decision_services import review_candidate_appeal, save_hiring_decision
-from interviews.models import CandidateAppeal, HiringDecision
+from interviews.models import CandidateAppeal, HiringDecision, InterviewEvaluation
 from onboarding.models import JoiningDocument, OfferLetter, OnboardingRecord
 from onboarding.services import (
     approve_offer,
@@ -25,10 +31,13 @@ from onboarding.services import (
     upload_joining_document_file,
 )
 from recruitment.models import (
+    CandidatePersonalProfile,
     CandidateProfile,
     CandidateTimelineEvent,
+    InternalNote,
     Job,
     JobApplication,
+    ResumeDocument,
     TalentPoolEntry,
 )
 from recruitment.tests import make_pdf_bytes
@@ -776,3 +785,210 @@ class PhaseEightTalentPoolOfferOnboardingTests(TestCase):
         r_cd = self.client.get(reverse("recruitment:hr_candidate_detail", args=[self.cp1.pk]))
         self.assertEqual(r_cd.status_code, 200)
         self.assertNotContains(r_cd, "Planned in Phase 8")
+
+    # 8. Phase 9A Security, Open Redirect, Data Export, Authorized Erasure & Bug Regressions
+    def test_open_redirect_blocked_and_notification_url_validated(self):
+        self._login(self.hr_a.email)
+        r_shortlist = self.client.post(
+            reverse("recruitment:hr_shortlist_toggle", args=[self.app2.pk]),
+            {"next": "https://evil.example.com/phish"},
+        )
+        self.assertEqual(r_shortlist.status_code, 302)
+        self.assertFalse(r_shortlist.url.startswith("https://evil.example.com"))
+
+        r_status = self.client.post(
+            reverse("recruitment:hr_application_status_update", args=[self.app2.pk]),
+            {"status": JobApplication.Status.UNDER_REVIEW, "next": "//evil.example.com/p"},
+        )
+        self.assertEqual(r_status.status_code, 302)
+        self.assertFalse(r_status.url.startswith("//evil.example.com"))
+
+        entry = TalentPoolEntry.objects.create(
+            organization=self.org_a,
+            candidate_profile=self.cp1,
+            reason="Future role",
+            added_by=self.hr_a,
+        )
+        r_tp = self.client.post(
+            reverse("recruitment:hr_talent_pool_archive", args=[entry.pk]),
+            {"next": "https://evil.example.com/tp"},
+        )
+        self.assertEqual(r_tp.status_code, 302)
+        self.assertFalse(r_tp.url.startswith("https://evil.example.com"))
+
+        notif = Notification.objects.create(
+            organization=self.org_a,
+            recipient=self.hr_a,
+            category=Notification.Category.GENERAL,
+            title="Test",
+            message="Msg",
+            action_url="https://evil.example.com/notif",
+        )
+        r_notif = self.client.post(reverse("core:mark_notification_read", args=[notif.pk]))
+        self.assertEqual(r_notif.status_code, 302)
+        self.assertEqual(r_notif.url, reverse("core:notifications_list"))
+
+    def test_candidate_and_senior_hr_data_export_privacy(self):
+        InternalNote.objects.create(
+            organization=self.org_a,
+            candidate_profile=self.cp1,
+            application=self.app1,
+            author=self.hr_a,
+            author_name=self.hr_a.full_name,
+            content="CONFIDENTIAL_INTERNAL_COMP_NOTE",
+        )
+        CandidateTimelineEvent.objects.create(
+            organization=self.org_a,
+            candidate_profile=self.cp1,
+            application=self.app1,
+            event_type=CandidateTimelineEvent.EventType.INTERNAL_NOTE_ADDED,
+            event_title="CONFIDENTIAL_HIDDEN_EVENT",
+            is_candidate_visible=False,
+        )
+        CandidateTimelineEvent.objects.create(
+            organization=self.org_a,
+            candidate_profile=self.cp1,
+            application=self.app1,
+            event_type=CandidateTimelineEvent.EventType.CANDIDATE_APPLIED,
+            event_title="Applied publicly visible",
+            is_candidate_visible=True,
+        )
+
+        # Candidate export includes own data & visible timeline, hides internal notes/events
+        self._login(self.cand1.email)
+        r_cand = self.client.get(reverse("recruitment:candidate_data_export"))
+        self.assertEqual(r_cand.status_code, 200)
+        self.assertIn("application/json", r_cand["Content-Type"])
+        payload = json.loads(r_cand.content.decode("utf-8"))
+        self.assertEqual(payload["account"]["email"], self.cand1.email)
+        raw_json = r_cand.content.decode("utf-8")
+        self.assertNotIn("CONFIDENTIAL_INTERNAL_COMP_NOTE", raw_json)
+        self.assertNotIn("CONFIDENTIAL_HIDDEN_EVENT", raw_json)
+        self.assertIn("Applied publicly visible", raw_json)
+
+        # Normal HR and Interviewer blocked from Senior HR dossier export (403); Org B Senior HR gets 404
+        export_url = reverse("recruitment:hr_candidate_export", args=[self.cp1.pk])
+        self._login(self.hr_a.email)
+        self.assertEqual(self.client.get(export_url).status_code, 403)
+        self._login(self.int_a.email)
+        self.assertEqual(self.client.get(export_url).status_code, 403)
+        self._login(self.senior_b.email)
+        self.assertEqual(self.client.get(export_url).status_code, 404)
+
+        self._login(self.senior_a.email)
+        r_shr = self.client.get(export_url)
+        self.assertEqual(r_shr.status_code, 200)
+        self.assertIn("CONFIDENTIAL_INTERNAL_COMP_NOTE", r_shr.content.decode("utf-8"))
+
+    def test_authorized_senior_hr_candidate_erasure_removes_protected_files_only_in_org(self):
+        CandidatePersonalProfile.objects.get_or_create(user=self.cand1)
+        resume_file = SimpleUploadedFile("cand1.pdf", make_pdf_bytes("Alex Rivera\nPython"))
+        self._login(self.hr_a.email)
+        self.client.post(
+            reverse("recruitment:hr_candidate_upload_resume", args=[self.cp1.pk]),
+            {"file": resume_file},
+        )
+        resume = ResumeDocument.objects.filter(organization=self.org_a, candidate_profile=self.cp1).first()
+        self.assertIsNotNone(resume)
+        storage = resume.file.storage
+        stored_name = resume.file.name
+        self.assertTrue(storage.exists(stored_name))
+
+        erase_url = reverse("recruitment:hr_candidate_erase", args=[self.cp1.pk])
+
+        # Normal HR & Interviewer blocked (403); Org B Senior HR blocked (404)
+        self._login(self.hr_a.email)
+        self.assertEqual(self.client.post(erase_url, {"confirm_erasure": self.cp1.email}).status_code, 403)
+        self._login(self.int_a.email)
+        self.assertEqual(self.client.post(erase_url, {"confirm_erasure": self.cp1.email}).status_code, 403)
+        self._login(self.senior_b.email)
+        self.assertEqual(self.client.post(erase_url, {"confirm_erasure": self.cp1.email}).status_code, 404)
+
+        # Wrong confirmation string does not erase
+        self._login(self.senior_a.email)
+        self.client.post(erase_url, {"confirm_erasure": "wrong@email.test"})
+        self.assertTrue(CandidateProfile.objects.filter(pk=self.cp1.pk).exists())
+
+        # Valid confirmation erases Org A data & protected file while preserving User & Org B data
+        r_ok = self.client.post(erase_url, {"confirm_erasure": self.cp1.email})
+        self.assertEqual(r_ok.status_code, 302)
+        self.assertFalse(CandidateProfile.objects.filter(pk=self.cp1.pk).exists())
+        self.assertFalse(JobApplication.objects.filter(pk=self.app1.pk).exists())
+        self.assertFalse(ResumeDocument.objects.filter(pk=resume.pk).exists())
+        self.assertFalse(CandidateTimelineEvent.objects.filter(organization=self.org_a, candidate_profile_id=self.cp1.pk).exists())
+        self.assertFalse(storage.exists(stored_name))
+        # Candidate user, personal profile, and Org B profile/application remain intact
+        self.assertTrue(User.objects.filter(pk=self.cand1.pk).exists())
+        self.assertTrue(CandidateProfile.objects.filter(pk=self.cp_b.pk).exists())
+        self.assertTrue(JobApplication.objects.filter(pk=self.app_b.pk).exists())
+
+    def test_security_ssrf_xss_admin_lock_timeline_search_and_dashboards(self):
+        # 1. SSRF / redirect block in GitHubClient
+        bad_client = GitHubClient()
+        bad_client.base_url = "http://169.254.169.254/latest"
+        with self.assertRaises(GitHubAPIError):
+            bad_client.get_user("octocat")
+
+        client_obj = GitHubClient()
+        with self.assertRaises(GitHubAPIError):
+            client_obj._get("/users/..%2fadmin")
+
+        mock_sess = MagicMock()
+        redir_resp = MagicMock(status_code=302)
+        mock_sess.get.return_value = redir_resp
+        redir_client = GitHubClient(session=mock_sess)
+        with self.assertRaises(GitHubAPIError):
+            redir_client.get_user("octocat")
+        self.assertIs(mock_sess.get.call_args.kwargs.get("allow_redirects"), False)
+
+        # 2. Admin workflow field locks
+        app_admin = admin.site._registry[JobApplication]
+        self.assertIn("status", app_admin.readonly_fields)
+        ob_admin = admin.site._registry[OnboardingRecord]
+        self.assertIn("status", ob_admin.readonly_fields)
+        ev_admin = admin.site._registry[InterviewEvaluation]
+        self.assertIn("recommendation", ev_admin.readonly_fields)
+
+        # 3. XSS escaping, clean dashboard titles, no raw "[]" on HR dashboard, timeline_q search
+        InternalNote.objects.create(
+            organization=self.org_a,
+            candidate_profile=self.cp1,
+            author=self.hr_a,
+            author_name=self.hr_a.full_name,
+            content="<script>window.__xss=1</script>",
+        )
+        CandidateTimelineEvent.objects.create(
+            organization=self.org_a,
+            candidate_profile=self.cp1,
+            event_type=CandidateTimelineEvent.EventType.INTERNAL_NOTE_ADDED,
+            event_title="UNIQUE_SEARCH_MARKER_9A",
+            is_candidate_visible=False,
+        )
+        self._login(self.senior_a.email)
+        r_cd = self.client.get(
+            reverse("recruitment:hr_candidate_detail", args=[self.cp1.pk]),
+            {"timeline_q": "UNIQUE_SEARCH_MARKER_9A"},
+        )
+        self.assertNotContains(r_cd, "<script>window.__xss=1</script>")
+        self.assertContains(r_cd, "&lt;script&gt;window.__xss=1&lt;/script&gt;")
+        self.assertContains(r_cd, "UNIQUE_SEARCH_MARKER_9A")
+
+        r_hr_dash = self.client.get(reverse("core:hr_dashboard"))
+        self.assertNotContains(r_hr_dash, "[]")
+
+        self._login(self.cand1.email)
+        r_cand_dash = self.client.get(reverse("core:candidate_dashboard"))
+        self.assertContains(r_cand_dash, "<title>Candidate Dashboard | HireLens AI</title>", html=False)
+
+    def test_production_startup_rejects_weak_secret_key(self):
+        env = dict(os.environ)
+        env["DJANGO_DEBUG"] = "False"
+        env["DJANGO_SECRET_KEY"] = "replace-with-a-long-random-secret-key"
+        proc = subprocess.run(
+            [sys.executable, "-c", "import hirelens.settings"],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("DJANGO_SECRET_KEY", proc.stderr)

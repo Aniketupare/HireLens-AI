@@ -33,6 +33,13 @@ class OfferLetterAdmin(_ReadOnlyOfferAdmin):
 class OnboardingRecordAdmin(admin.ModelAdmin):
     list_display = ["candidate_profile", "organization", "joining_date", "status", "updated_at"]
     list_filter = ["status"]
+    readonly_fields = [
+        "status",
+        "joining_confirmed_by",
+        "joining_confirmed_at",
+        "completed_by",
+        "completed_at",
+    ]
 
 
 @admin.register(JoiningDocument)
