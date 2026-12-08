@@ -307,14 +307,15 @@ def issue_offer(
         raise ValidationError("Cannot issue an offer whose expiry date has already passed.")
 
     snapshot = _build_immutable_offer_snapshot(offer, actor)
-    logo_path = None
+    logo_bytes = None
     if offer.organization.logo:
         try:
-            logo_path = offer.organization.logo.path
+            with offer.organization.logo.open("rb") as logo_fh:
+                logo_bytes = logo_fh.read()
         except Exception:
-            logo_path = None
+            logo_bytes = None
 
-    pdf_bytes = render_offer_letter_pdf(snapshot, logo_path=logo_path)
+    pdf_bytes = render_offer_letter_pdf(snapshot, logo_bytes=logo_bytes)
     pdf_filename = f"{offer.reference_number}.pdf"
 
     offer.immutable_snapshot = snapshot
@@ -642,6 +643,8 @@ def upload_joining_document_file(
                 "version": doc.version_number,
                 "original_filename": doc.original_filename,
                 "file_hash": doc.file_hash,
+                "file_size_bytes": doc.file_size_bytes,
+                "storage_name": doc.file.name if doc.file else "",
                 "review_status": doc.review_status,
                 "hr_review_comment": doc.hr_review_comment,
                 "uploaded_at": doc.uploaded_at.isoformat() if doc.uploaded_at else "",

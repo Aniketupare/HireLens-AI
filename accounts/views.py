@@ -1,11 +1,15 @@
+import mimetypes
+import re
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.files.storage import default_storage
 from django.core.mail import send_mail
 from django.db.models import Count, Q
-from django.http import HttpResponseBadRequest
+from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -539,3 +543,23 @@ def toggle_user_status_view(request, user_id):
     state_label = "activated" if target_user.is_active else "deactivated"
     messages.success(request, f"User {target_user.email} has been {state_label}.")
     return redirect("accounts:super_admin_users")
+
+
+_SAFE_ORG_LOGO_RE = re.compile(r"^org_logos/[A-Za-z0-9._-]+$")
+
+
+def organization_logo_serve(request, file_name):
+    """Serve non-private active organization logo images from default storage (GridFS or local)."""
+    cleaned = (file_name or "").replace("\\", "/").lstrip("/")
+    if not _SAFE_ORG_LOGO_RE.match(cleaned) or ".." in cleaned:
+        raise Http404("Logo not found.")
+    if not Organization.objects.filter(logo=cleaned, is_active=True).exists():
+        raise Http404("Logo not found.")
+    if not default_storage.exists(cleaned):
+        raise Http404("Logo not found.")
+    content_type, _ = mimetypes.guess_type(cleaned)
+    if not (content_type or "").startswith("image/"):
+        raise Http404("Unsupported logo media type.")
+    response = FileResponse(default_storage.open(cleaned, "rb"), content_type=content_type)
+    response["X-Content-Type-Options"] = "nosniff"
+    return response

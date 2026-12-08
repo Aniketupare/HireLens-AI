@@ -45,10 +45,33 @@ elif not DEBUG and (
     )
 
 ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
+if not DEBUG and ("*" in ALLOWED_HOSTS or not ALLOWED_HOSTS):
+    raise ImproperlyConfigured(
+        "DJANGO_ALLOWED_HOSTS must list explicit hostnames (wildcards '*' are forbidden when DEBUG is False)."
+    )
+
 CSRF_TRUSTED_ORIGINS = _env_list(
     "CSRF_TRUSTED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000"
 )
-SITE_URL = os.getenv("SITE_URL", "http://127.0.0.1:8000")
+if RENDER_EXTERNAL_HOSTNAME:
+    render_origin = f"https://{RENDER_EXTERNAL_HOSTNAME}"
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
+if not DEBUG and (
+    not CSRF_TRUSTED_ORIGINS
+    or any("*" in origin for origin in CSRF_TRUSTED_ORIGINS)
+):
+    raise ImproperlyConfigured(
+        "CSRF_TRUSTED_ORIGINS must define explicit HTTPS origins when DEBUG is False."
+    )
+
+SITE_URL = os.getenv("SITE_URL", "")
+if not SITE_URL:
+    SITE_URL = f"https://{RENDER_EXTERNAL_HOSTNAME}" if RENDER_EXTERNAL_HOSTNAME else "http://127.0.0.1:8000"
 
 INSTALLED_APPS = [
     "hirelens.apps.MongoAdminConfig",
@@ -107,10 +130,22 @@ WSGI_APPLICATION = "hirelens.wsgi.application"
 ASGI_APPLICATION = "hirelens.asgi.application"
 
 # Database: Official Django MongoDB Backend
+_RAW_MONGODB_URI = os.getenv("MONGODB_URI", "").strip()
+if not DEBUG:
+    if not _RAW_MONGODB_URI or _RAW_MONGODB_URI.startswith("mongodb://<") or "<username>" in _RAW_MONGODB_URI:
+        raise ImproperlyConfigured(
+            "MONGODB_URI must be explicitly configured for production when DEBUG is False."
+        )
+    if "localhost" in _RAW_MONGODB_URI or "127.0.0.1" in _RAW_MONGODB_URI:
+        raise ImproperlyConfigured(
+            "Local development MongoDB fallback URI cannot be used when DEBUG is False."
+        )
+_MONGODB_URI = _RAW_MONGODB_URI or "mongodb://localhost:27017/"
+
 DATABASES = {
     "default": {
         "ENGINE": "django_mongodb_backend",
-        "HOST": os.getenv("MONGODB_URI", "mongodb://localhost:27017/"),
+        "HOST": _MONGODB_URI,
         "NAME": os.getenv("MONGODB_DB_NAME", "hirelens_ai"),
         "TEST": {
             "NAME": os.getenv("MONGODB_TEST_DB_NAME", "hirelens_ai_test"),
@@ -164,9 +199,11 @@ PROTECTED_UPLOADS_ROOT = (
     else BASE_DIR / _protected_root
 )
 
+FILE_STORAGE_BACKEND = os.getenv("FILE_STORAGE_BACKEND", "auto").strip().lower()
+
 STORAGES = {
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": "core.storage.HireLensMediaStorage",
     },
     "staticfiles": {
         "BACKEND": (
@@ -215,11 +252,15 @@ GITHUB_REFRESH_COOLDOWN_SECONDS = int(os.getenv("GITHUB_REFRESH_COOLDOWN_SECONDS
 
 # Production HTTPS / proxy hardening (Render terminates TLS at proxy)
 SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    USE_X_FORWARDED_HOST = True
     SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=True)
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True)
+    SECURE_HSTS_PRELOAD = _env_bool("SECURE_HSTS_PRELOAD", default=True)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True

@@ -1389,7 +1389,17 @@ def candidate_data_export(request):
     personal_resumes = list(
         ResumeDocument.objects.filter(personal_profile=personal_profile, organization__isnull=True)
         .order_by("-version_number")
-        .values("version_number", "original_filename", "file_type", "processing_status", "extraction_source", "created_at")
+        .values(
+            "version_number",
+            "is_current",
+            "original_filename",
+            "file_type",
+            "file_size_bytes",
+            "file_hash",
+            "processing_status",
+            "extraction_source",
+            "created_at",
+        )
     )
     apps = list(
         JobApplication.objects.select_related("organization", "job")
@@ -1416,11 +1426,28 @@ def candidate_data_export(request):
         )
         onboarding = OnboardingRecord.objects.filter(application=app).first()
         joining_docs = (
-            list(
-                JoiningDocument.objects.filter(onboarding=onboarding).values(
-                    "title", "category", "original_filename", "review_status", "version_number"
-                )
-            )
+            [
+                {
+                    "title": jd.title,
+                    "category": jd.category,
+                    "original_filename": jd.original_filename,
+                    "file_size_bytes": jd.file_size_bytes,
+                    "file_hash": jd.file_hash,
+                    "review_status": jd.review_status,
+                    "version_number": jd.version_number,
+                    "version_history": [
+                        {
+                            "version": item.get("version"),
+                            "original_filename": item.get("original_filename", ""),
+                            "file_hash": item.get("file_hash", ""),
+                            "review_status": item.get("review_status", ""),
+                            "uploaded_at": item.get("uploaded_at", ""),
+                        }
+                        for item in (jd.version_history or [])
+                    ],
+                }
+                for jd in JoiningDocument.objects.filter(onboarding=onboarding)
+            ]
             if onboarding
             else []
         )
@@ -1527,7 +1554,17 @@ def hr_candidate_export(request, candidate_id):
         "resumes": list(
             ResumeDocument.objects.filter(organization=org, candidate_profile=candidate)
             .order_by("-version_number")
-            .values("version_number", "original_filename", "file_type", "processing_status", "extraction_source", "created_at")
+            .values(
+                "version_number",
+                "is_current",
+                "original_filename",
+                "file_type",
+                "file_size_bytes",
+                "file_hash",
+                "processing_status",
+                "extraction_source",
+                "created_at",
+            )
         ),
         "applications": list(
             JobApplication.objects.filter(organization=org, candidate_profile=candidate)
@@ -1546,10 +1583,28 @@ def hr_candidate_export(request, candidate_id):
             OnboardingRecord.objects.filter(organization=org, candidate_profile=candidate)
             .values("status", "joining_date", "joining_confirmed_at", "completed_at")
         ),
-        "joining_documents": list(
-            JoiningDocument.objects.filter(organization=org, candidate_profile=candidate)
-            .values("title", "category", "review_status", "version_number")
-        ),
+        "joining_documents": [
+            {
+                "title": jd.title,
+                "category": jd.category,
+                "original_filename": jd.original_filename,
+                "file_size_bytes": jd.file_size_bytes,
+                "file_hash": jd.file_hash,
+                "review_status": jd.review_status,
+                "version_number": jd.version_number,
+                "version_history": [
+                    {
+                        "version": item.get("version"),
+                        "original_filename": item.get("original_filename", ""),
+                        "file_hash": item.get("file_hash", ""),
+                        "review_status": item.get("review_status", ""),
+                        "uploaded_at": item.get("uploaded_at", ""),
+                    }
+                    for item in (jd.version_history or [])
+                ],
+            }
+            for jd in JoiningDocument.objects.filter(organization=org, candidate_profile=candidate)
+        ],
         "internal_notes": list(
             InternalNote.objects.filter(organization=org, candidate_profile=candidate)
             .order_by("-created_at")
@@ -1590,10 +1645,17 @@ def hr_candidate_erase(request, candidate_id):
 
     candidate_name = candidate.full_name
 
-    # Delete protected files in PROTECTED_UPLOADS_ROOT cleanly before removing DB records
+    # Delete protected files (including GridFS buckets & document replacement history) before removing DB records
     for doc in JoiningDocument.objects.filter(organization=org, candidate_profile=candidate):
+        storage = doc.file.storage if doc.file else None
+        current_name = doc.file.name if doc.file else ""
         if doc.file:
             doc.file.delete(save=False)
+        for hist in (doc.version_history or []):
+            prev_name = hist.get("storage_name") or ""
+            if prev_name and prev_name != current_name:
+                target_storage = storage or doc._meta.get_field("file").storage
+                target_storage.delete(prev_name)
         doc.delete()
     for offer in OfferLetter.objects.filter(organization=org, candidate_profile=candidate):
         if offer.pdf_file:

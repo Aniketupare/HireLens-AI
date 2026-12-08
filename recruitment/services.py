@@ -221,7 +221,7 @@ def clone_personal_resume_for_org(
         organization=organization, candidate_profile=candidate_profile, is_current=True
     ).update(is_current=False)
 
-    with personal_resume.file.open("rb") as fh:
+    with personal_resume.file.storage.open(personal_resume.file.name, "rb") as fh:
         raw_bytes = fh.read()
 
     ext = ".pdf" if personal_resume.file_type == "pdf" else ".docx"

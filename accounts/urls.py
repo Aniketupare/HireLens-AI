@@ -92,4 +92,5 @@ urlpatterns = [
         views.toggle_user_status_view,
         name="toggle_user_status",
     ),
+    path("org-logo/<path:file_name>", views.organization_logo_serve, name="org_logo_serve"),
 ]

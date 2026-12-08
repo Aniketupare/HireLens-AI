@@ -122,7 +122,11 @@ This plan breaks HireLens AI into sequential, verifiable phases. Each phase prod
 
 ---
 
-## Phase 9C: Render Deployment & Production Smoke Verification (Pending)
+## Phase 9C: Deployment Preparation, Persistent GridFS Storage, Live Audit & Portfolio Docs (Prepared — Awaiting Authorization)
 
-- [ ] Configure `render.yaml` / build script (`collectstatic`, `migrate`), Gunicorn, WhiteNoise, and persistent disk `MEDIA_ROOT` / `PROTECTED_UPLOADS_ROOT`
-- [ ] Run initial `migrate`, `createsuperuser`, and production security verification (`DEBUG=False`, HTTPS, real API keys) on live host
+- [x] Implement MongoDB GridFS persistent document storage adapter (`core/storage.py`) for resumes, resume versions, organization logos, immutable offer PDFs, joining docs, and replacement history while preserving RBAC, tenant isolation, exports, and authorized erasure
+- [x] Add SHA-256 verified local-to-GridFS migration command (`migrate_local_files_to_gridfs`) and idempotent zero-shell admin bootstrap (`ensure_super_admin`)
+- [x] Configure free-tier Render deployment (`render.yaml`, `build.sh`, `start.sh`, `.python-version`), production security guards (`MONGODB_URI` non-local check, strict `ALLOWED_HOSTS`, HTTPS/HSTS preload, WhiteNoise, 1-worker Gunicorn), and safe error templates (`400`, `403`, `404`, `500`)
+- [x] Add GridFS, replacement history, erasure, migration, and production config regression tests (`73` total tests passing against `hirelens_ai_test`)
+- [x] Author portfolio & deployment documentation (`DEPLOYMENT_GUIDE.md`, `FINAL_PROJECT_REPORT.md`, final `README.md`, `docs/screenshots/`)
+- [ ] Configure live MongoDB Atlas SRV + Render outbound CIDR allowlist + live `GEMINI_API_KEY` & `DAILY_API_KEY` and execute hosted smoke verification (pending user authorization & credentials)

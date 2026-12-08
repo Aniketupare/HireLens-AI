@@ -3,17 +3,17 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
 from django_mongodb_backend.fields import ArrayField
 
 from accounts.models import Organization, UserManager
+from core.storage import HireLensProtectedStorage
 
 
 def get_protected_storage():
-    """Return non-public storage for private resumes outside MEDIA_ROOT."""
-    return FileSystemStorage(location=settings.PROTECTED_UPLOADS_ROOT)
+    """Return non-public storage for private documents (MongoDB GridFS in production, local dir in dev)."""
+    return HireLensProtectedStorage()
 
 
 def resume_upload_path(instance, filename):

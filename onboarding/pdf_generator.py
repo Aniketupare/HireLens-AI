@@ -14,7 +14,9 @@ LIGHT_BG = colors.HexColor("#f4f6f8")
 BORDER_GREY = colors.HexColor("#dce2e8")
 
 
-def render_offer_letter_pdf(snapshot: dict, *, logo_path: str | None = None) -> bytes:
+def render_offer_letter_pdf(
+    snapshot: dict, *, logo_path: str | None = None, logo_bytes: bytes | None = None
+) -> bytes:
     """
     Generate a clean, professional offer letter PDF strictly from an immutable snapshot dict
     so later organization or candidate edits never rewrite historical issued offers.
@@ -68,9 +70,14 @@ def render_offer_letter_pdf(snapshot: dict, *, logo_path: str | None = None) -> 
 
     story = []
 
-    if logo_path and Path(logo_path).is_file():
+    logo_source = None
+    if logo_bytes:
+        logo_source = io.BytesIO(logo_bytes)
+    elif logo_path and Path(logo_path).is_file():
+        logo_source = logo_path
+    if logo_source is not None:
         try:
-            img = Image(logo_path, width=28 * mm, height=14 * mm, kind="proportional")
+            img = Image(logo_source, width=28 * mm, height=14 * mm, kind="proportional")
             img.hAlign = "LEFT"
             story.append(img)
             story.append(Spacer(1, 4))
