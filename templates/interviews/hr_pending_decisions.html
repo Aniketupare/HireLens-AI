@@ -7,15 +7,15 @@
   <div>
     <h1 class="page-title">Hiring Decisions, Feedback &amp; Appeals</h1>
     <p class="page-subtitle mb-0">
-      Human-led recommendations, clarification threads, verified feedback, Senior HR approvals, and candidate appeals for {{ active_org.name }}.
+      Recommendations, clarifications, verified feedback, and Senior HR approvals in {{ active_org.name }}.
     </p>
   </div>
-  <a href="{% url 'recruitment:hr_applicant_list' %}" class="btn btn-sm btn-outline-secondary">All Applicants (ATS)</a>
+  <a href="{% url 'recruitment:hr_applicant_list' %}" class="btn btn-outline-secondary">All Applicants (ATS)</a>
 </div>
 
 <div class="row g-3">
   <div class="col-lg-6">
-    <section class="panel mb-3" aria-labelledby="pd-apps-heading">
+    <section class="panel panel-pending mb-3" aria-labelledby="pd-apps-heading">
       <div class="panel-header">
         <h2 id="pd-apps-heading" class="panel-title">Applications Awaiting Decision ({{ candidates_for_decision|length }})</h2>
       </div>
@@ -44,7 +44,7 @@
                       {% endif %}
                     </td>
                     <td class="pe-3 text-end">
-                      <a href="{% url 'interviews:hr_application_decision' app.pk %}" class="btn btn-sm btn-navy">Review &amp; Decide</a>
+                      <a href="{% url 'interviews:hr_application_decision' app.pk %}" class="btn btn-sm btn-action">Review &amp; Decide</a>
                     </td>
                   </tr>
                 {% endfor %}

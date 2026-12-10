@@ -6,50 +6,49 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
   <div>
     <h1 class="page-title">Candidate Portal</h1>
-    <p class="page-subtitle mb-0">Welcome, {{ profile_user.full_name }}.</p>
+    <p class="page-subtitle mb-0">Welcome back, {{ profile_user.full_name }}.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    <a href="{% url 'recruitment:candidate_job_board' %}" class="btn btn-sm btn-action">Browse Published Jobs</a>
-    <a href="{% url 'onboarding:candidate_offers_list' %}" class="btn btn-sm btn-outline-secondary">My Offers ({{ my_offers|length }})</a>
-    <a href="{% url 'recruitment:candidate_profile_edit' %}" class="btn btn-sm btn-outline-secondary">Profile &amp; Resume</a>
+    <a href="{% url 'recruitment:candidate_job_board' %}" class="btn btn-action">Browse Jobs</a>
+    <a href="{% url 'onboarding:candidate_offers_list' %}" class="btn btn-outline-secondary">Offers ({{ my_offers|length }})</a>
+    <a href="{% url 'recruitment:candidate_profile_edit' %}" class="btn btn-outline-secondary">Profile &amp; Resume</a>
   </div>
 </div>
 
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-lg-4">
-    <div class="panel p-3">
+    <div class="kpi-card kpi-blue">
       <div class="metric-label">Profile Completion</div>
       <div class="metric-value">{{ profile_completion }}%</div>
+      <div class="metric-note"><a href="{% url 'recruitment:candidate_profile_edit' %}">Edit profile</a></div>
     </div>
   </div>
   <div class="col-sm-6 col-lg-4">
-    <div class="panel p-3">
-      <div class="metric-label">Submitted Applications</div>
+    <div class="kpi-card kpi-teal">
+      <div class="metric-label">Active Applications</div>
       <div class="metric-value">{{ total_applications_count }}</div>
+      <div class="metric-note"><a href="{% url 'recruitment:candidate_applications' %}">View applications</a></div>
     </div>
   </div>
   <div class="col-sm-6 col-lg-4">
-    <div class="panel p-3">
-      <div class="metric-label">Saved Profile Resume</div>
+    <div class="kpi-card kpi-green">
+      <div class="metric-label">Current Resume</div>
       {% if current_resume %}
-        <div class="small fw-medium mt-2">
-          {{ current_resume.original_filename }} (v{{ current_resume.version_number }})
-        </div>
-        <div class="mt-1">
-          <a href="{% url 'recruitment:resume_preview' current_resume.pk %}" class="small me-2">Preview</a>
-          <a href="{% url 'recruitment:resume_download' current_resume.pk %}" class="small">Download</a>
+        <div class="fw-medium mt-2 small text-truncate">{{ current_resume.original_filename }} (v{{ current_resume.version_number }})</div>
+        <div class="metric-note mt-1">
+          <a href="{% url 'recruitment:resume_preview' current_resume.pk %}" class="me-2">Preview</a>
+          <a href="{% url 'recruitment:resume_download' current_resume.pk %}">Download</a>
         </div>
       {% else %}
-        <div class="small text-muted mt-2">
-          No resume uploaded yet. <a href="{% url 'recruitment:candidate_profile_edit' %}">Upload resume</a>
-        </div>
+        <div class="meta-text mt-2">No resume uploaded yet.</div>
+        <div class="metric-note mt-1"><a href="{% url 'recruitment:candidate_profile_edit' %}">Upload resume</a></div>
       {% endif %}
     </div>
   </div>
 </div>
 
-<!-- Upcoming & Scheduled Interviews -->
-<section class="panel mb-3" aria-labelledby="cand-interviews-heading">
+<!-- Priority Focus: Upcoming Interviews -->
+<section class="panel panel-interview mb-4" aria-labelledby="cand-interviews-heading">
   <div class="panel-header">
     <h2 id="cand-interviews-heading" class="panel-title">Upcoming &amp; Scheduled Interviews</h2>
   </div>
@@ -72,27 +71,27 @@
             {% for iv in my_interviews %}
               <tr>
                 <td class="ps-3">
-                  <div class="fw-medium small">{{ iv.organization.name }} &mdash; {{ iv.application.job.title }}</div>
+                  <div class="fw-medium">{{ iv.organization.name }} &mdash; {{ iv.application.job.title }}</div>
                   {% if iv.instructions %}
-                    <div class="small text-muted">Instructions: {{ iv.instructions }}</div>
+                    <div class="meta-text">{{ iv.instructions|truncatechars:100 }}</div>
                   {% endif %}
                   {% if iv.status == 'rescheduled' or iv.status == 'cancelled' %}
                     {% if iv.status_reason %}
-                      <div class="small text-muted">Note: {{ iv.status_reason }}</div>
+                      <div class="meta-text text-danger">Note: {{ iv.status_reason }}</div>
                     {% endif %}
                   {% endif %}
                 </td>
-                <td class="small">Round {{ iv.round_number }}: {{ iv.round_name }}</td>
-                <td class="small">{{ iv.scheduled_start|date:"Y-m-d H:i" }} ({{ iv.timezone_name }})</td>
-                <td class="small">{{ iv.duration_minutes }} min</td>
+                <td>Round {{ iv.round_number }}: {{ iv.round_name }}</td>
+                <td class="meta-text text-nowrap">{{ iv.scheduled_start|date:"Y-m-d H:i" }} ({{ iv.timezone_name }})</td>
+                <td class="meta-text">{{ iv.duration_minutes }} min</td>
                 <td>
-                  <span class="status-pill {% if iv.status == 'cancelled' %}status-danger{% elif iv.status == 'rescheduled' %}status-warn{% elif iv.status == 'completed' %}status-ready{% else %}status-neutral{% endif %}">
+                  <span class="status-pill {% if iv.status == 'cancelled' %}status-danger{% elif iv.status == 'rescheduled' %}status-warn{% elif iv.status == 'completed' %}status-ready{% else %}status-purple{% endif %}">
                     {{ iv.get_status_display }}
                   </span>
                 </td>
                 <td class="pe-3 text-end text-nowrap">
                   {% if iv.can_join %}
-                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-action">Join Interview</a>
+                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-interview">Join Interview</a>
                   {% endif %}
                   {% if iv.status != 'cancelled' %}
                     <a href="{% url 'interviews:download_interview_ics' iv.pk %}" class="btn btn-sm btn-outline-secondary">Add to Calendar</a>
@@ -104,19 +103,18 @@
         </table>
       </div>
     {% else %}
-      <div class="p-3 small text-muted">
-        No interviews scheduled yet. When an organization schedules an interview, join links and calendar invites appear here.
-      </div>
+      <div class="p-3 meta-text">No scheduled interviews yet.</div>
     {% endif %}
   </div>
 </section>
 
-<div class="row g-3">
+<!-- Applications & Activity -->
+<div class="row g-3 mb-4">
   <div class="col-lg-7">
     <section class="panel h-100" aria-labelledby="my-applications-heading">
       <div class="panel-header d-flex align-items-center justify-content-between">
         <h2 id="my-applications-heading" class="panel-title">Current Applications</h2>
-        <a href="{% url 'recruitment:candidate_applications' %}" class="small">All applications</a>
+        <a href="{% url 'recruitment:candidate_applications' %}" class="meta-text">All applications</a>
       </div>
       <div class="panel-body p-0">
         {% if my_applications %}
@@ -128,17 +126,17 @@
                   <th scope="col" class="ps-3">Role</th>
                   <th scope="col">Organization</th>
                   <th scope="col">Status</th>
-                  <th scope="col" class="pe-3 text-end">Details</th>
+                  <th scope="col" class="pe-3 text-end">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {% for app in my_applications %}
                   <tr>
                     <td class="ps-3 fw-medium">{{ app.job.title }}</td>
-                    <td class="small">{{ app.organization.name }}</td>
+                    <td>{{ app.organization.name }}</td>
                     <td><span class="status-pill status-neutral">{{ app.get_status_display }}</span></td>
                     <td class="pe-3 text-end">
-                      <a href="{% url 'recruitment:candidate_application_detail' app.pk %}" class="small">View</a>
+                      <a href="{% url 'recruitment:candidate_application_detail' app.pk %}" class="btn btn-sm btn-outline-secondary">Details</a>
                     </td>
                   </tr>
                 {% endfor %}
@@ -149,9 +147,7 @@
           <div class="p-3">
             <div class="empty-state">
               <p class="fw-medium mb-1">No applications submitted</p>
-              <p class="small text-muted mb-0">
-                Explore <a href="{% url 'recruitment:candidate_job_board' %}">published job openings</a> to submit your first application.
-              </p>
+              <p class="meta-text mb-0">Explore <a href="{% url 'recruitment:candidate_job_board' %}">published openings</a> to apply.</p>
             </div>
           </div>
         {% endif %}
@@ -162,143 +158,104 @@
   <div class="col-lg-5">
     <section class="panel h-100" aria-labelledby="candidate-activity-heading">
       <div class="panel-header">
-        <h2 id="candidate-activity-heading" class="panel-title">Recent Application Activity</h2>
+        <h2 id="candidate-activity-heading" class="panel-title">Recent Activity</h2>
       </div>
       <div class="panel-body">
         {% if recent_activity %}
           <ul class="list-unstyled mb-0">
-            {% for event in recent_activity %}
+            {% for event in recent_activity|slice:":5" %}
               <li class="pb-2 mb-2 border-bottom">
-                <div class="d-flex justify-content-between gap-2">
-                  <span class="small fw-medium">{{ event.event_title }}</span>
-                  <span class="small text-muted">{{ event.created_at|date:"Y-m-d" }}</span>
+                <div class="d-flex justify-content-between gap-2 small">
+                  <span class="fw-medium">{{ event.event_title }}</span>
+                  <span class="meta-text text-nowrap">{{ event.created_at|date:"Y-m-d" }}</span>
                 </div>
-                <div class="small text-muted">{{ event.organization.name }}</div>
+                <div class="meta-text">{{ event.organization.name }}</div>
               </li>
             {% endfor %}
           </ul>
         {% else %}
-          <div class="empty-state">
-            <p class="fw-medium mb-1">No application activity yet</p>
-            <p class="small text-muted mb-0">
-              Your application submissions, resume updates, and stage changes will appear here.
-            </p>
-          </div>
+          <p class="meta-text mb-0">Application milestones and updates appear here.</p>
         {% endif %}
       </div>
     </section>
   </div>
 </div>
 
-<div class="row g-3 mt-1">
+<!-- Offers, Onboarding, Feedback & Appeals -->
+<div class="row g-3">
   <div class="col-lg-6">
-    <section class="panel" aria-labelledby="cand-fb-heading">
-      <div class="panel-header">
-        <h2 id="cand-fb-heading" class="panel-title">Published Feedback ({{ published_feedbacks|length }})</h2>
-      </div>
-      <div class="panel-body small">
-        {% if published_feedbacks %}
-          <ul class="list-unstyled mb-0">
-            {% for fb in published_feedbacks %}
-              <li class="pb-2 mb-2 border-bottom">
-                <div class="d-flex justify-content-between">
-                  <strong>{{ fb.organization.name }} &mdash; {{ fb.application.job.title }}</strong>
-                  <span class="status-pill status-ready">{{ fb.outcome_label }}</span>
-                </div>
-                <div class="text-muted">Published {{ fb.published_at|date:"Y-m-d" }}</div>
-                <a href="{% url 'recruitment:candidate_application_detail' fb.application.pk %}" class="small">View verified feedback</a>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="text-muted mb-0">Published human-verified feedback will appear here once finalized by Senior HR.</p>
-        {% endif %}
-      </div>
-    </section>
-  </div>
-
-  <div class="col-lg-6">
-    <section class="panel" aria-labelledby="cand-appeals-heading">
-      <div class="panel-header">
-        <h2 id="cand-appeals-heading" class="panel-title">Appeals &amp; Review Requests ({{ my_appeals|length }})</h2>
-      </div>
-      <div class="panel-body small">
-        {% if my_appeals %}
-          <ul class="list-unstyled mb-0">
-            {% for ap in my_appeals %}
-              <li class="pb-2 mb-2 border-bottom">
-                <div class="d-flex justify-content-between">
-                  <strong>{{ ap.application.job.title }} ({{ ap.organization.name }})</strong>
-                  <span class="status-pill {% if ap.status == 'resolved' %}status-ready{% else %}status-warn{% endif %}">{{ ap.get_status_display }}</span>
-                </div>
-                {% if ap.resolution_outcome %}
-                  <div>Outcome: {{ ap.get_resolution_outcome_display }}</div>
-                {% endif %}
-                <a href="{% url 'recruitment:candidate_application_detail' ap.application.pk %}" class="small">View application &amp; response</a>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="text-muted mb-0">You can request a human review on any rejected application from its details page.</p>
-        {% endif %}
-      </div>
-    </section>
-  </div>
-</div>
-<div class="row g-3 mt-1">
-  <div class="col-lg-6">
-    <section class="panel" aria-labelledby="cand-offers-heading">
+    <section class="panel h-100" aria-labelledby="cand-offers-heading">
       <div class="panel-header d-flex justify-content-between align-items-center">
-        <h2 id="cand-offers-heading" class="panel-title">My Offer Letters ({{ my_offers|length }})</h2>
-        <a href="{% url 'onboarding:candidate_offers_list' %}" class="small">View All</a>
+        <h2 id="cand-offers-heading" class="panel-title">My Offer Letters &amp; Onboarding</h2>
+        <a href="{% url 'onboarding:candidate_offers_list' %}" class="meta-text">Manage offers</a>
       </div>
       <div class="panel-body small">
-        {% if my_offers %}
-          <ul class="list-unstyled mb-0">
-            {% for offer in my_offers %}
-              <li class="pb-2 mb-2 border-bottom">
-                <div class="d-flex justify-content-between align-items-center">
-                  <strong>{{ offer.organization.name }} &mdash; {{ offer.job_title }}</strong>
-                  <span class="status-pill {% if offer.status == 'accepted' %}status-ready{% elif offer.status == 'issued' %}status-warn{% else %}status-muted{% endif %}">{{ offer.get_status_display }}</span>
-                </div>
-                <div class="text-muted">{{ offer.reference_number }} &bull; {{ offer.currency }} {{ offer.compensation_amount }}</div>
-                <div class="mt-1">
-                  <a href="{% url 'onboarding:candidate_offer_detail' offer.pk %}" class="me-2">Review &amp; Respond</a>
-                  {% if offer.pdf_file %}
-                    <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}">Download PDF</a>
-                  {% endif %}
-                </div>
-              </li>
-            {% endfor %}
-          </ul>
+        {% if my_offers or my_onboardings %}
+          {% for offer in my_offers %}
+            <div class="pb-2 mb-2 border-bottom">
+              <div class="d-flex justify-content-between align-items-center">
+                <strong>{{ offer.organization.name }} &mdash; {{ offer.job_title }}</strong>
+                <span class="status-pill {% if offer.status == 'accepted' %}status-ready{% elif offer.status == 'issued' %}status-warn{% else %}status-muted{% endif %}">{{ offer.get_status_display }}</span>
+              </div>
+              <div class="meta-text">{{ offer.reference_number }} &bull; {{ offer.currency }} {{ offer.compensation_amount }}</div>
+              <div class="mt-1 d-flex gap-2">
+                <a href="{% url 'onboarding:candidate_offer_detail' offer.pk %}" class="btn btn-sm btn-action">Review Offer</a>
+                {% if offer.pdf_file %}
+                  <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}" class="btn btn-sm btn-outline-secondary">PDF</a>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+
+          {% for ob in my_onboardings %}
+            <div class="pt-1 {% if not forloop.last %}pb-2 mb-2 border-bottom{% endif %}">
+              <div class="d-flex justify-content-between align-items-center">
+                <strong>Onboarding: {{ ob.offer_letter.job_title }}</strong>
+                <span class="status-pill {% if ob.status == 'completed' or ob.status == 'joining_confirmed' %}status-ready{% else %}status-warn{% endif %}">{{ ob.progress_percent }}%</span>
+              </div>
+              <div class="meta-text mb-1">{{ ob.organization.name }} &bull; Joining {{ ob.joining_date|date:"Y-m-d"|default:"TBD" }}</div>
+              <a href="{% url 'onboarding:candidate_onboarding_detail' ob.pk %}" class="btn btn-sm btn-outline-secondary">Open Onboarding Checklist</a>
+            </div>
+          {% endfor %}
         {% else %}
-          <p class="text-muted mb-0">Issued offer letters will appear here once finalized by hiring teams.</p>
+          <p class="meta-text mb-0">Issued offer letters and onboarding checklists appear here.</p>
         {% endif %}
       </div>
     </section>
   </div>
 
   <div class="col-lg-6">
-    <section class="panel" aria-labelledby="cand-onboarding-heading">
+    <section class="panel h-100" aria-labelledby="cand-fb-heading">
       <div class="panel-header">
-        <h2 id="cand-onboarding-heading" class="panel-title">Onboarding &amp; Joining Progress ({{ my_onboardings|length }})</h2>
+        <h2 id="cand-fb-heading" class="panel-title">Feedback &amp; Appeals</h2>
       </div>
       <div class="panel-body small">
-        {% if my_onboardings %}
-          <ul class="list-unstyled mb-0">
-            {% for ob in my_onboardings %}
-              <li class="pb-2 mb-2 border-bottom">
-                <div class="d-flex justify-content-between align-items-center">
-                  <strong>{{ ob.organization.name }} &mdash; {{ ob.offer_letter.job_title }}</strong>
-                  <span class="status-pill {% if ob.status == 'completed' or ob.status == 'joining_confirmed' %}status-ready{% else %}status-warn{% endif %}">{{ ob.get_status_display }}</span>
-                </div>
-                <div class="text-muted">Joining Date: {{ ob.joining_date|date:"Y-m-d"|default:"TBD" }} &bull; Checklist: {{ ob.progress_percent }}%</div>
-                <a href="{% url 'onboarding:candidate_onboarding_detail' ob.pk %}">Open Checklist &amp; Joining Documents</a>
-              </li>
-            {% endfor %}
-          </ul>
+        {% if published_feedbacks or my_appeals %}
+          {% for fb in published_feedbacks %}
+            <div class="pb-2 mb-2 border-bottom">
+              <div class="d-flex justify-content-between align-items-center">
+                <strong>{{ fb.organization.name }} &mdash; {{ fb.application.job.title }}</strong>
+                <span class="status-pill status-ready">{{ fb.outcome_label }}</span>
+              </div>
+              <div class="meta-text">Published {{ fb.published_at|date:"Y-m-d" }}</div>
+              <a href="{% url 'recruitment:candidate_application_detail' fb.application.pk %}">View verified feedback</a>
+            </div>
+          {% endfor %}
+
+          {% for ap in my_appeals %}
+            <div class="pt-1 {% if not forloop.last %}pb-2 mb-2 border-bottom{% endif %}">
+              <div class="d-flex justify-content-between align-items-center">
+                <strong>Appeal: {{ ap.application.job.title }}</strong>
+                <span class="status-pill {% if ap.status == 'resolved' %}status-ready{% else %}status-warn{% endif %}">{{ ap.get_status_display }}</span>
+              </div>
+              {% if ap.resolution_outcome %}
+                <div class="meta-text">Outcome: {{ ap.get_resolution_outcome_display }}</div>
+              {% endif %}
+              <a href="{% url 'recruitment:candidate_application_detail' ap.application.pk %}">View appeal response</a>
+            </div>
+          {% endfor %}
         {% else %}
-          <p class="text-muted mb-0">After accepting an offer, your onboarding checklist and joining document requests will appear here.</p>
+          <p class="meta-text mb-0">Approved hiring feedback and any submitted appeals appear here.</p>
         {% endif %}
       </div>
     </section>

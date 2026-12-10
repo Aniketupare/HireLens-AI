@@ -15,285 +15,345 @@
     href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
     rel="stylesheet"
   >
-  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=20261209b">
   {% block extra_css %}{% endblock %}
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 
-  <div class="app-shell">
-    <aside class="app-sidebar" aria-label="Workspace navigation">
-      <div class="sidebar-brand d-flex align-items-center justify-content-between">
-        <div>
-          <a href="{% url 'core:home' %}" class="brand-link">HireLens AI</a>
-          <span class="brand-subtitle">Recruitment &amp; Interview Platform</span>
+  {% if user.is_authenticated %}
+    <div class="app-shell">
+      <aside class="app-sidebar" aria-label="Workspace navigation">
+        <div class="sidebar-brand d-flex align-items-center justify-content-between">
+          <div>
+            <a href="{% url 'core:home' %}" class="brand-link">
+              <span class="brand-dot" aria-hidden="true"></span>
+              HireLens AI
+            </a>
+            <span class="brand-subtitle">Recruitment Platform</span>
+          </div>
+          <button
+            class="btn btn-sm btn-outline-light d-md-none"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#sidebarNavCollapse"
+            aria-expanded="false"
+            aria-controls="sidebarNavCollapse"
+            aria-label="Toggle navigation menu"
+          >
+            <i class="bi bi-list" aria-hidden="true"></i>
+          </button>
         </div>
-        <button
-          class="btn btn-sm btn-outline-light d-md-none"
-          type="button"
-          data-bs-toggle="collapse"
-          data-bs-target="#sidebarNavCollapse"
-          aria-expanded="false"
-          aria-controls="sidebarNavCollapse"
-          aria-label="Toggle navigation menu"
-        >
-          <i class="bi bi-list" aria-hidden="true"></i>
-        </button>
-      </div>
 
-      <div class="collapse d-md-block" id="sidebarNavCollapse">
-        {% if user.is_authenticated and user_memberships|length > 1 %}
-          <form method="post" action="{% url 'accounts:switch_organization' %}" class="mb-3 pb-3 border-bottom border-secondary-subtle">
-            {% csrf_token %}
-            <label for="orgSwitcherSelect" class="form-label text-light small mb-1">Active Organization</label>
-            <div class="input-group input-group-sm">
-              <select id="orgSwitcherSelect" name="organization_id" class="form-select form-select-sm">
-                {% for membership in user_memberships %}
-                  <option
-                    value="{{ membership.organization.pk }}"
-                    {% if active_org and membership.organization.pk == active_org.pk %}selected{% endif %}
-                  >
-                    {{ membership.organization.name }} ({{ membership.get_role_display }})
-                  </option>
-                {% endfor %}
-              </select>
-              <button type="submit" class="btn btn-sm btn-light">Switch</button>
+        <div class="collapse d-md-block" id="sidebarNavCollapse">
+          {% if user_memberships|length > 1 %}
+            <form method="post" action="{% url 'accounts:switch_organization' %}" class="sidebar-org-card">
+              {% csrf_token %}
+              <label for="orgSwitcherSelect" class="form-label text-light meta-text mb-1">Workspace</label>
+              <div class="input-group input-group-sm">
+                <select id="orgSwitcherSelect" name="organization_id" class="form-select form-select-sm">
+                  {% for membership in user_memberships %}
+                    <option
+                      value="{{ membership.organization.pk }}"
+                      {% if active_org and membership.organization.pk == active_org.pk %}selected{% endif %}
+                    >
+                      {{ membership.organization.name }} ({{ membership.get_role_display }})
+                    </option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-light">Go</button>
+              </div>
+            </form>
+          {% elif active_org %}
+            <div class="sidebar-org-card">
+              <div class="small text-light fw-semibold text-truncate">{{ active_org.name }}</div>
+              <div class="text-secondary-light">{{ active_membership.get_role_display }}</div>
             </div>
-          </form>
-        {% elif active_org %}
-          <div class="sidebar-org-badge mb-3 pb-2 border-bottom border-secondary-subtle">
-            <div class="small text-light fw-semibold">{{ active_org.name }}</div>
-            <div class="small text-secondary-light">{{ active_membership.get_role_display }}</div>
-          </div>
-        {% endif %}
+          {% endif %}
 
-        <nav aria-label="Primary">
-          <ul class="sidebar-nav list-unstyled mb-0">
-            {% if user.is_authenticated %}
-              {% if is_super_admin %}
-                <li>
-                  <a href="{% url 'accounts:super_admin_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'super_admin_dashboard' %}active{% endif %}">
-                    <i class="bi bi-building me-2" aria-hidden="true"></i>Organizations
+          {% with cur=request.resolver_match.url_name %}
+            <nav aria-label="Primary">
+              <div class="sidebar-nav">
+                {% if is_super_admin %}
+                  <a href="{% url 'accounts:super_admin_dashboard' %}" class="sidebar-link {% if cur == 'super_admin_dashboard' %}active{% endif %}" {% if cur == 'super_admin_dashboard' %}aria-current="page"{% endif %}>
+                    <i class="bi bi-building" aria-hidden="true"></i>Organizations
                   </a>
-                </li>
-                <li>
-                  <a href="{% url 'accounts:super_admin_users' %}" class="sidebar-link {% if request.resolver_match.url_name == 'super_admin_users' %}active{% endif %}">
-                    <i class="bi bi-people me-2" aria-hidden="true"></i>Platform Users
+                  <a href="{% url 'accounts:super_admin_users' %}" class="sidebar-link {% if cur == 'super_admin_users' %}active{% endif %}" {% if cur == 'super_admin_users' %}aria-current="page"{% endif %}>
+                    <i class="bi bi-people" aria-hidden="true"></i>Platform Users
                   </a>
-                </li>
-              {% elif is_hr_staff %}
-                <li>
-                  <a href="{% url 'core:hr_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_dashboard' %}active{% endif %}">
-                    <i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>HR Dashboard
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:hr_job_list' %}" class="sidebar-link {% if 'hr_job' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-briefcase me-2" aria-hidden="true"></i>Jobs
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:hr_applicant_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_applicant_list' %}active{% endif %}">
-                    <i class="bi bi-kanban me-2" aria-hidden="true"></i>Applicants (ATS)
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:hr_candidate_list' %}" class="sidebar-link {% if 'hr_candidate_' in request.resolver_match.url_name and request.resolver_match.url_name != 'hr_candidate_compare' %}active{% endif %}">
-                    <i class="bi bi-people me-2" aria-hidden="true"></i>Candidates
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_bulk_resume_upload' %}active{% endif %}">
-                    <i class="bi bi-upload me-2" aria-hidden="true"></i>Bulk Resume Upload
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:hr_candidate_compare' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_candidate_compare' %}active{% endif %}">
-                    <i class="bi bi-columns-gap me-2" aria-hidden="true"></i>Compare Candidates
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'interviews:hr_interview_list' %}" class="sidebar-link {% if 'hr_interview' in request.resolver_match.url_name and 'calendar' not in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-camera-video me-2" aria-hidden="true"></i>Interviews
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'interviews:hr_pending_decisions' %}" class="sidebar-link {% if 'decision' in request.resolver_match.url_name or 'feedback_preview' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-clipboard2-check me-2" aria-hidden="true"></i>Decisions &amp; Approvals
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="sidebar-link {% if 'hr_talent_pool' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-collection me-2" aria-hidden="true"></i>Talent Pool
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'onboarding:hr_offers_list' %}" class="sidebar-link {% if 'hr_offer' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-file-earmark-check me-2" aria-hidden="true"></i>Offer Letters
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'onboarding:hr_onboarding_list' %}" class="sidebar-link {% if 'hr_onboarding' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-person-check me-2" aria-hidden="true"></i>Onboarding
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'interviews:hr_interview_calendar' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_interview_calendar' %}active{% endif %}">
-                    <i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Interview Calendar
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'interviews:template_list' %}" class="sidebar-link {% if 'template_' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-list-check me-2" aria-hidden="true"></i>Interview Builder
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_ai_resume_search' %}active{% endif %}">
-                    <i class="bi bi-stars me-2" aria-hidden="true"></i>AI Resume Search
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'ai_assistant:hr_recruitment_assistant' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_recruitment_assistant' %}active{% endif %}">
-                    <i class="bi bi-chat-square-text me-2" aria-hidden="true"></i>Recruitment Assistant
-                  </a>
-                </li>
-                {% if is_senior_hr %}
-                  <li>
-                    <a href="{% url 'accounts:team_management' %}" class="sidebar-link {% if request.resolver_match.url_name == 'team_management' %}active{% endif %}">
-                      <i class="bi bi-person-plus me-2" aria-hidden="true"></i>Team &amp; Invitations
-                    </a>
-                  </li>
-                  <li>
-                    <a href="{% url 'accounts:organization_settings' %}" class="sidebar-link {% if request.resolver_match.url_name == 'organization_settings' %}active{% endif %}">
-                      <i class="bi bi-sliders me-2" aria-hidden="true"></i>Organization Settings
-                    </a>
-                  </li>
-                {% endif %}
-              {% elif is_interviewer %}
-                <li>
-                  <a href="{% url 'core:interviewer_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'interviewer_dashboard' %}active{% endif %}">
-                    <i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Interviewer Dashboard
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'interviews:interviewer_calendar' %}" class="sidebar-link {% if request.resolver_match.url_name == 'interviewer_calendar' %}active{% endif %}">
-                    <i class="bi bi-calendar3 me-2" aria-hidden="true"></i>My Calendar
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'interviews:template_list' %}" class="sidebar-link {% if 'template_' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-list-check me-2" aria-hidden="true"></i>Interview Builder
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_ai_resume_search' %}active{% endif %}">
-                    <i class="bi bi-stars me-2" aria-hidden="true"></i>AI Resume Search
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'ai_assistant:hr_recruitment_assistant' %}" class="sidebar-link {% if request.resolver_match.url_name == 'hr_recruitment_assistant' %}active{% endif %}">
-                    <i class="bi bi-chat-square-text me-2" aria-hidden="true"></i>Recruitment Assistant
-                  </a>
-                </li>
-              {% else %}
-                <li>
-                  <a href="{% url 'core:candidate_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'candidate_dashboard' %}active{% endif %}">
-                    <i class="bi bi-person-badge me-2" aria-hidden="true"></i>Candidate Dashboard
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:candidate_job_board' %}" class="sidebar-link {% if 'candidate_job' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-search me-2" aria-hidden="true"></i>Browse Jobs
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:candidate_applications' %}" class="sidebar-link {% if 'candidate_application' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>My Applications
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'onboarding:candidate_offers_list' %}" class="sidebar-link {% if 'candidate_offer' in request.resolver_match.url_name or 'candidate_onboarding' in request.resolver_match.url_name %}active{% endif %}">
-                    <i class="bi bi-file-earmark-check me-2" aria-hidden="true"></i>My Offers &amp; Onboarding
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'recruitment:candidate_profile_edit' %}" class="sidebar-link {% if request.resolver_match.url_name == 'candidate_profile_edit' %}active{% endif %}">
-                    <i class="bi bi-person-vcard me-2" aria-hidden="true"></i>Profile &amp; Resume
-                  </a>
-                </li>
-                <li>
-                  <a href="{% url 'github_analyzer:candidate_github_report' %}" class="sidebar-link {% if request.resolver_match.url_name == 'candidate_github_report' %}active{% endif %}">
-                    <i class="bi bi-code-square me-2" aria-hidden="true"></i>GitHub Evidence
-                  </a>
-                </li>
-              {% endif %}
 
-              <li class="sidebar-section-label mt-3">Account</li>
-              <li>
-                <a href="{% url 'core:notifications_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'notifications_list' %}active{% endif %}">
-                  <i class="bi bi-bell me-2" aria-hidden="true"></i>Notifications
-                  {% if unread_notifications_count %}
-                    <span class="badge bg-light text-dark ms-1">{{ unread_notifications_count }}</span>
+                {% elif is_hr_staff %}
+                  <a href="{% url 'core:hr_dashboard' %}" class="sidebar-link {% if cur == 'hr_dashboard' %}active{% endif %}" {% if cur == 'hr_dashboard' %}aria-current="page"{% endif %}>
+                    <i class="bi bi-speedometer2" aria-hidden="true"></i>Overview
+                  </a>
+
+                  <!-- Recruitment -->
+                  <div class="sidebar-group">
+                    <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="{% if nav_group == 'recruitment' or nav_group == 'overview' %}true{% else %}false{% endif %}" aria-controls="navGroupRecruitment">
+                      <span>Recruitment</span>
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <ul id="navGroupRecruitment" class="sidebar-subnav" {% if nav_group != 'recruitment' and nav_group != 'overview' %}hidden{% endif %}>
+                      <li>
+                        <a href="{% url 'recruitment:hr_job_list' %}" class="sidebar-link {% if 'hr_job' in cur %}active{% endif %}" {% if 'hr_job' in cur %}aria-current="page"{% endif %}>
+                          <i class="bi bi-briefcase" aria-hidden="true"></i>Jobs
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'recruitment:hr_applicant_list' %}" class="sidebar-link {% if cur == 'hr_applicant_list' %}active{% endif %}" {% if cur == 'hr_applicant_list' %}aria-current="page"{% endif %}>
+                          <i class="bi bi-kanban" aria-hidden="true"></i>Applicants (ATS)
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'recruitment:hr_candidate_list' %}" class="sidebar-link {% if 'hr_candidate_' in cur and cur != 'hr_candidate_compare' %}active{% endif %}" {% if 'hr_candidate_' in cur and cur != 'hr_candidate_compare' %}aria-current="page"{% endif %}>
+                          <i class="bi bi-people" aria-hidden="true"></i>Candidates
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="sidebar-link {% if cur == 'hr_bulk_resume_upload' %}active{% endif %}" {% if cur == 'hr_bulk_resume_upload' %}aria-current="page"{% endif %}>
+                          <i class="bi bi-upload" aria-hidden="true"></i>Bulk Upload
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'recruitment:hr_candidate_compare' %}" class="sidebar-link {% if cur == 'hr_candidate_compare' %}active{% endif %}" {% if cur == 'hr_candidate_compare' %}aria-current="page"{% endif %}>
+                          <i class="bi bi-columns-gap" aria-hidden="true"></i>Compare
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <!-- Interviews -->
+                  <div class="sidebar-group">
+                    <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="{% if nav_group == 'interviews' %}true{% else %}false{% endif %}" aria-controls="navGroupInterviews">
+                      <span>Interviews</span>
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <ul id="navGroupInterviews" class="sidebar-subnav" {% if nav_group != 'interviews' %}hidden{% endif %}>
+                      <li>
+                        <a href="{% url 'interviews:hr_interview_list' %}" class="sidebar-link {% if 'hr_interview' in cur and 'calendar' not in cur %}active{% endif %}" {% if 'hr_interview' in cur and 'calendar' not in cur %}aria-current="page"{% endif %}>
+                          <i class="bi bi-camera-video accent-interview" aria-hidden="true"></i>Interviews
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'interviews:hr_interview_calendar' %}" class="sidebar-link {% if cur == 'hr_interview_calendar' %}active{% endif %}" {% if cur == 'hr_interview_calendar' %}aria-current="page"{% endif %}>
+                          <i class="bi bi-calendar3 accent-interview" aria-hidden="true"></i>Calendar
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'interviews:template_list' %}" class="sidebar-link {% if 'template_' in cur %}active{% endif %}" {% if 'template_' in cur %}aria-current="page"{% endif %}>
+                          <i class="bi bi-list-check accent-interview" aria-hidden="true"></i>Question Builder
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <!-- AI Tools -->
+                  <div class="sidebar-group">
+                    <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="{% if nav_group == 'ai' %}true{% else %}false{% endif %}" aria-controls="navGroupAI">
+                      <span>AI Tools</span>
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <ul id="navGroupAI" class="sidebar-subnav" {% if nav_group != 'ai' %}hidden{% endif %}>
+                      <li>
+                        <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="sidebar-link {% if cur == 'hr_ai_resume_search' %}active{% endif %}" {% if cur == 'hr_ai_resume_search' %}aria-current="page"{% endif %}>
+                          <i class="bi bi-stars accent-ai" aria-hidden="true"></i>AI Candidate Search
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'ai_assistant:hr_recruitment_assistant' %}" class="sidebar-link {% if cur == 'hr_recruitment_assistant' %}active{% endif %}" {% if cur == 'hr_recruitment_assistant' %}aria-current="page"{% endif %}>
+                          <i class="bi bi-chat-square-text accent-ai" aria-hidden="true"></i>AI Assistant
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <!-- Hiring & Onboarding -->
+                  <div class="sidebar-group">
+                    <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="{% if nav_group == 'hiring' %}true{% else %}false{% endif %}" aria-controls="navGroupHiring">
+                      <span>Hiring &amp; Onboarding</span>
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <ul id="navGroupHiring" class="sidebar-subnav" {% if nav_group != 'hiring' %}hidden{% endif %}>
+                      <li>
+                        <a href="{% url 'interviews:hr_pending_decisions' %}" class="sidebar-link {% if 'decision' in cur or 'feedback_preview' in cur %}active{% endif %}" {% if 'decision' in cur or 'feedback_preview' in cur %}aria-current="page"{% endif %}>
+                          <i class="bi bi-clipboard2-check" aria-hidden="true"></i>Decisions &amp; Feedback
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="sidebar-link {% if 'hr_talent_pool' in cur %}active{% endif %}" {% if 'hr_talent_pool' in cur %}aria-current="page"{% endif %}>
+                          <i class="bi bi-collection" aria-hidden="true"></i>Talent Pool
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'onboarding:hr_offers_list' %}" class="sidebar-link {% if 'hr_offer' in cur %}active{% endif %}" {% if 'hr_offer' in cur %}aria-current="page"{% endif %}>
+                          <i class="bi bi-file-earmark-check" aria-hidden="true"></i>Offer Letters
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'onboarding:hr_onboarding_list' %}" class="sidebar-link {% if 'hr_onboarding' in cur %}active{% endif %}" {% if 'hr_onboarding' in cur %}aria-current="page"{% endif %}>
+                          <i class="bi bi-person-check" aria-hidden="true"></i>Onboarding
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+
+                  {% if is_senior_hr %}
+                    <div class="sidebar-group">
+                      <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="{% if nav_group == 'settings' %}true{% else %}false{% endif %}" aria-controls="navGroupSettings">
+                        <span>Settings</span>
+                        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                      </button>
+                      <ul id="navGroupSettings" class="sidebar-subnav" {% if nav_group != 'settings' %}hidden{% endif %}>
+                        <li>
+                          <a href="{% url 'accounts:team_management' %}" class="sidebar-link {% if cur == 'team_management' %}active{% endif %}" {% if cur == 'team_management' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-person-plus" aria-hidden="true"></i>Team &amp; Invites
+                          </a>
+                        </li>
+                        <li>
+                          <a href="{% url 'accounts:organization_settings' %}" class="sidebar-link {% if cur == 'organization_settings' %}active{% endif %}" {% if cur == 'organization_settings' %}aria-current="page"{% endif %}>
+                            <i class="bi bi-sliders" aria-hidden="true"></i>Organization
+                          </a>
+                        </li>
+                      </ul>
+                    </div>
                   {% endif %}
-                </a>
-              </li>
-              <li>
-                <a href="{% url 'accounts:profile' %}" class="sidebar-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
-                  <i class="bi bi-person me-2" aria-hidden="true"></i>My Profile
-                </a>
-              </li>
-              <li>
-                <a href="{% url 'accounts:password_change' %}" class="sidebar-link {% if request.resolver_match.url_name == 'password_change' %}active{% endif %}">
-                  <i class="bi bi-key me-2" aria-hidden="true"></i>Change Password
-                </a>
-              </li>
-              {% if not is_super_admin %}
-                <li>
-                  <a href="{% url 'accounts:register_organization' %}" class="sidebar-link {% if request.resolver_match.url_name == 'register_organization' %}active{% endif %}">
-                    <i class="bi bi-plus-square me-2" aria-hidden="true"></i>New Organization
-                  </a>
-                </li>
-              {% endif %}
-            {% else %}
-              <li>
-                <a href="{% url 'core:home' %}" class="sidebar-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
-                  <i class="bi bi-house me-2" aria-hidden="true"></i>Overview
-                </a>
-              </li>
-              <li>
-                <a href="{% url 'accounts:login' %}" class="sidebar-link {% if request.resolver_match.url_name == 'login' %}active{% endif %}">
-                  <i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>Sign In
-                </a>
-              </li>
-              <li>
-                <a href="{% url 'accounts:register_candidate' %}" class="sidebar-link {% if request.resolver_match.url_name == 'register_candidate' %}active{% endif %}">
-                  <i class="bi bi-person-check me-2" aria-hidden="true"></i>Candidate Registration
-                </a>
-              </li>
-              <li>
-                <a href="{% url 'accounts:register_organization' %}" class="sidebar-link {% if request.resolver_match.url_name == 'register_organization' %}active{% endif %}">
-                  <i class="bi bi-building-add me-2" aria-hidden="true"></i>Organization Registration
-                </a>
-              </li>
-            {% endif %}
-          </ul>
-        </nav>
-      </div>
-    </aside>
 
-    <div class="app-main-wrapper">
-      <header class="app-topbar">
-        <div class="d-flex align-items-center justify-content-between w-100 gap-2 flex-wrap">
-          <div class="topbar-context">
-            {% if user.is_authenticated %}
+                {% elif is_interviewer %}
+                  <a href="{% url 'core:interviewer_dashboard' %}" class="sidebar-link {% if cur == 'interviewer_dashboard' %}active{% endif %}" {% if cur == 'interviewer_dashboard' %}aria-current="page"{% endif %}>
+                    <i class="bi bi-speedometer2" aria-hidden="true"></i>Overview
+                  </a>
+                  <div class="sidebar-group">
+                    <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="true" aria-controls="navGroupInt">
+                      <span>Interviews</span>
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <ul id="navGroupInt" class="sidebar-subnav">
+                      <li>
+                        <a href="{% url 'interviews:interviewer_calendar' %}" class="sidebar-link {% if cur == 'interviewer_calendar' %}active{% endif %}">
+                          <i class="bi bi-calendar3 accent-interview" aria-hidden="true"></i>My Calendar
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'interviews:template_list' %}" class="sidebar-link {% if 'template_' in cur %}active{% endif %}">
+                          <i class="bi bi-list-check accent-interview" aria-hidden="true"></i>Question Builder
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+                  <div class="sidebar-group">
+                    <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="{% if nav_group == 'ai' %}true{% else %}false{% endif %}" aria-controls="navGroupIntAI">
+                      <span>AI Tools</span>
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <ul id="navGroupIntAI" class="sidebar-subnav" {% if nav_group != 'ai' %}hidden{% endif %}>
+                      <li>
+                        <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="sidebar-link {% if cur == 'hr_ai_resume_search' %}active{% endif %}">
+                          <i class="bi bi-stars accent-ai" aria-hidden="true"></i>AI Candidate Search
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'ai_assistant:hr_recruitment_assistant' %}" class="sidebar-link {% if cur == 'hr_recruitment_assistant' %}active{% endif %}">
+                          <i class="bi bi-chat-square-text accent-ai" aria-hidden="true"></i>AI Assistant
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+
+                {% else %}
+                  <a href="{% url 'core:candidate_dashboard' %}" class="sidebar-link {% if cur == 'candidate_dashboard' %}active{% endif %}" {% if cur == 'candidate_dashboard' %}aria-current="page"{% endif %}>
+                    <i class="bi bi-speedometer2" aria-hidden="true"></i>Overview
+                  </a>
+                  <div class="sidebar-group">
+                    <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="true" aria-controls="navGroupCandJobs">
+                      <span>Recruitment</span>
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <ul id="navGroupCandJobs" class="sidebar-subnav">
+                      <li>
+                        <a href="{% url 'recruitment:candidate_job_board' %}" class="sidebar-link {% if 'candidate_job' in cur %}active{% endif %}">
+                          <i class="bi bi-search" aria-hidden="true"></i>Browse Jobs
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'recruitment:candidate_applications' %}" class="sidebar-link {% if 'candidate_application' in cur %}active{% endif %}">
+                          <i class="bi bi-file-earmark-text" aria-hidden="true"></i>Applications
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'recruitment:candidate_profile_edit' %}" class="sidebar-link {% if cur == 'candidate_profile_edit' %}active{% endif %}">
+                          <i class="bi bi-person-vcard" aria-hidden="true"></i>Profile &amp; Resume
+                        </a>
+                      </li>
+                      <li>
+                        <a href="{% url 'github_analyzer:candidate_github_report' %}" class="sidebar-link {% if cur == 'candidate_github_report' %}active{% endif %}">
+                          <i class="bi bi-code-square" aria-hidden="true"></i>GitHub Evidence
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+                  <div class="sidebar-group">
+                    <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="true" aria-controls="navGroupCandHiring">
+                      <span>Hiring &amp; Onboarding</span>
+                      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <ul id="navGroupCandHiring" class="sidebar-subnav">
+                      <li>
+                        <a href="{% url 'onboarding:candidate_offers_list' %}" class="sidebar-link {% if 'candidate_offer' in cur or 'candidate_onboarding' in cur %}active{% endif %}">
+                          <i class="bi bi-file-earmark-check" aria-hidden="true"></i>Offers &amp; Onboarding
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+                {% endif %}
+
+                <!-- Account -->
+                <div class="sidebar-group">
+                  <button type="button" class="sidebar-group-btn" data-nav-toggle aria-expanded="{% if nav_group == 'account' or unread_notifications_count %}true{% else %}false{% endif %}" aria-controls="navGroupAccount">
+                    <span>Account</span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                  </button>
+                  <ul id="navGroupAccount" class="sidebar-subnav" {% if nav_group != 'account' and not unread_notifications_count %}hidden{% endif %}>
+                    <li>
+                      <a href="{% url 'core:notifications_list' %}" class="sidebar-link {% if cur == 'notifications_list' %}active{% endif %}">
+                        <i class="bi bi-bell" aria-hidden="true"></i>Notifications
+                        {% if unread_notifications_count %}
+                          <span class="badge bg-light text-dark ms-auto">{{ unread_notifications_count }}</span>
+                        {% endif %}
+                      </a>
+                    </li>
+                    <li>
+                      <a href="{% url 'accounts:profile' %}" class="sidebar-link {% if cur == 'profile' %}active{% endif %}">
+                        <i class="bi bi-person" aria-hidden="true"></i>My Profile
+                      </a>
+                    </li>
+                    <li>
+                      <a href="{% url 'accounts:password_change' %}" class="sidebar-link {% if cur == 'password_change' %}active{% endif %}">
+                        <i class="bi bi-key" aria-hidden="true"></i>Password
+                      </a>
+                    </li>
+                    {% if not is_super_admin %}
+                      <li>
+                        <a href="{% url 'accounts:register_organization' %}" class="sidebar-link {% if cur == 'register_organization' %}active{% endif %}">
+                          <i class="bi bi-plus-square" aria-hidden="true"></i>New Organization
+                        </a>
+                      </li>
+                    {% endif %}
+                  </ul>
+                </div>
+              </div>
+            </nav>
+          {% endwith %}
+        </div>
+      </aside>
+
+      <div class="app-main-wrapper">
+        <header class="app-topbar">
+          <div class="d-flex align-items-center justify-content-between w-100 gap-2 flex-wrap">
+            <div class="topbar-context">
               <span class="fw-medium text-dark">{{ user.full_name }}</span>
-              <span class="text-muted small ms-2">{{ user.email }}</span>
-            {% else %}
-              <span class="text-muted small">Multi-Tenant Recruitment &amp; Interview Platform</span>
-            {% endif %}
-          </div>
-          <div class="topbar-actions d-flex align-items-center gap-2">
-            {% if user.is_authenticated %}
+              <span class="text-muted meta-text ms-2">{{ user.email }}</span>
+            </div>
+            <div class="topbar-actions d-flex align-items-center gap-2">
               {% if is_super_admin %}
                 <span class="status-pill status-ready">Super Admin</span>
               {% elif active_membership %}
@@ -305,18 +365,33 @@
                 {% csrf_token %}
                 <button type="submit" class="btn btn-sm btn-outline-secondary">Sign Out</button>
               </form>
-            {% else %}
-              <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-navy">Sign In</a>
-            {% endif %}
+            </div>
           </div>
+        </header>
+  {% else %}
+    <div class="public-shell">
+      <header class="public-header">
+        <div class="container-lg d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <a href="{% url 'core:home' %}" class="public-brand">
+            <span class="brand-dot" style="background-color: var(--hl-blue);" aria-hidden="true"></span>
+            HireLens AI
+          </a>
+          <nav aria-label="Public">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <a href="{% url 'accounts:register_candidate' %}" class="btn btn-sm btn-outline-secondary">Candidate Sign Up</a>
+              <a href="{% url 'accounts:register_organization' %}" class="btn btn-sm btn-outline-secondary">Create Organization</a>
+              <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-action">Sign In</a>
+            </div>
+          </nav>
         </div>
       </header>
+  {% endif %}
 
-      <main id="main-content" class="app-content" tabindex="-1">
+      <main id="main-content" class="{% if user.is_authenticated %}app-content{% else %}public-main{% endif %}" tabindex="-1">
         {% if messages %}
           <div class="mb-3" aria-live="polite">
             {% for message in messages %}
-              <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} mb-2 py-2" role="status">
+              <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} mb-2 py-2 small" role="status">
                 {{ message }}
               </div>
             {% endfor %}
@@ -325,15 +400,26 @@
 
         {% block content %}{% endblock %}
       </main>
+
+  {% if user.is_authenticated %}
+      </div>
     </div>
-  </div>
+  {% else %}
+      <footer class="public-footer">
+        <div class="container-lg d-flex flex-wrap justify-content-between gap-2">
+          <span>HireLens AI &mdash; Structured hiring and human-led interviews.</span>
+          <span>AI is advisory only; people interview and approve decisions.</span>
+        </div>
+      </footer>
+    </div>
+  {% endif %}
 
   <script
     src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
     integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
     crossorigin="anonymous"
   ></script>
-  <script src="{% static 'js/main.js' %}"></script>
+  <script src="{% static 'js/main.js' %}?v=20261209"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

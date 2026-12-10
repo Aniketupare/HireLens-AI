@@ -3,61 +3,62 @@
 {% block title %}Interviewer Workspace | {{ candidate.full_name }} | HireLens AI{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
   <div>
     <h1 class="page-title">{{ interview.title }} &mdash; {{ candidate.full_name }}</h1>
     <p class="page-subtitle mb-0">
       Round {{ interview.round_number }}: {{ interview.round_name }} &bull;
-      {{ job.title }} &bull; {{ interview.scheduled_start|date:"Y-m-d H:i" }} UTC ({{ interview.duration_minutes }} min)
+      {{ job.title }} &bull; {{ interview.scheduled_start|date:"Y-m-d H:i" }} UTC ({{ interview.duration_minutes }}m)
     </p>
   </div>
   <div class="d-flex flex-wrap gap-2">
     {% if can_join %}
-      <a href="{% url 'interviews:join_interview' interview.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-action">
+      <a href="{% url 'interviews:join_interview' interview.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-interview">
         Join Meeting
       </a>
     {% endif %}
-    <a href="{% url 'interviews:download_interview_ics' interview.pk %}" class="btn btn-sm btn-outline-secondary">.ICS Invite</a>
+    <a href="{% url 'interviews:download_interview_ics' interview.pk %}" class="btn btn-outline-secondary">.ICS Invite</a>
     {% if interview.status == 'scheduled' or interview.status == 'rescheduled' %}
       <form method="post" class="d-inline">
         {% csrf_token %}
         <input type="hidden" name="form_type" value="start_interview">
-        <button type="submit" class="btn btn-sm btn-outline-secondary">Start Interview</button>
+        <button type="submit" class="btn btn-outline-secondary">Start Interview</button>
       </form>
     {% endif %}
     {% if interview.status == 'scheduled' or interview.status == 'rescheduled' or interview.status == 'in_progress' %}
       <form method="post" class="d-inline">
         {% csrf_token %}
         <input type="hidden" name="form_type" value="complete_interview">
-        <button type="submit" class="btn btn-sm btn-outline-secondary">Complete Interview</button>
+        <button type="submit" class="btn btn-action">Complete Interview</button>
       </form>
     {% endif %}
   </div>
 </div>
 
 <div class="row g-3">
-  <!-- Left Column: Candidate Context (Strictly scoped to this assigned interview) -->
-  <div class="col-lg-5">
+  <!-- Left Column: Candidate Context & Collapsible AI/GitHub Brief -->
+  <div class="col-lg-4">
     <section class="panel mb-3" aria-labelledby="ws-cand-heading">
-      <div class="panel-header">
-        <h2 id="ws-cand-heading" class="panel-title">Candidate Overview &amp; Resume</h2>
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="ws-cand-heading" class="panel-title">Candidate Overview</h2>
+        <span class="status-pill status-neutral">{{ application.skill_match_percent|floatformat:0 }}% skill match</span>
       </div>
       <div class="panel-body small">
-        <dl class="row mb-2">
-          <dt class="col-sm-4 text-muted">Candidate</dt>
-          <dd class="col-sm-8">{{ candidate.full_name }}</dd>
+        <dl class="row mb-3">
+          <dt class="col-sm-4 text-muted">Name</dt>
+          <dd class="col-sm-8 fw-medium">{{ candidate.full_name }}</dd>
           <dt class="col-sm-4 text-muted">Skills</dt>
           <dd class="col-sm-8">{{ candidate.technical_skills|join:", "|default:"None listed" }}</dd>
           <dt class="col-sm-4 text-muted">Summary</dt>
-          <dd class="col-sm-8">{{ candidate.professional_summary|default:"No summary provided." }}</dd>
+          <dd class="col-sm-8 mb-0">{{ candidate.professional_summary|default:"No summary provided."|truncatechars:220 }}</dd>
         </dl>
         {% if latest_resume %}
-          <div class="d-flex gap-2">
+          <div class="d-flex flex-wrap gap-2">
             <a href="{% url 'recruitment:resume_preview' latest_resume.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Preview Resume</a>
-            <a href="{% url 'recruitment:resume_download' latest_resume.pk %}" class="btn btn-sm btn-outline-secondary">Download Resume</a>
+            <a href="{% url 'recruitment:resume_download' latest_resume.pk %}" class="btn btn-sm btn-outline-secondary">Download</a>
           </div>
         {% else %}
-          <p class="text-muted mb-0">No resume attached.</p>
+          <p class="meta-text mb-0">No resume attached.</p>
         {% endif %}
       </div>
     </section>
@@ -67,43 +68,39 @@
         <h2 id="ws-job-heading" class="panel-title">Job Requirements ({{ job.title }})</h2>
       </div>
       <div class="panel-body small">
-        <div><strong>Required Skills:</strong> {{ job.required_skills|join:", "|default:"None listed" }}</div>
+        <div><strong>Required:</strong> {{ job.required_skills|join:", "|default:"None listed" }}</div>
         {% if job.preferred_skills %}
-          <div class="mt-1"><strong>Preferred Skills:</strong> {{ job.preferred_skills|join:", " }}</div>
-        {% endif %}
-        <div class="mt-2"><strong>Skill Overlap:</strong> {{ application.skill_match_percent|floatformat:0 }}%</div>
-      </div>
-    </section>
-
-    <section class="panel" aria-labelledby="ws-gh-heading">
-      <div class="panel-header">
-        <h2 id="ws-gh-heading" class="panel-title">GitHub Evidence (Advisory)</h2>
-      </div>
-      <div class="panel-body small">
-        {% if latest_github %}
-          <div><strong>Status:</strong> {{ latest_github.get_availability_status_display }}</div>
-          <div><strong>Coverage:</strong> {{ latest_github.skill_coverage.display_value|default:"N/A" }}</div>
-          <p class="text-muted mb-0 mt-1">{{ latest_github.neutral_notice }}</p>
-        {% else %}
-          <p class="text-muted mb-0">No GitHub analysis recorded for this candidate.</p>
+          <div class="mt-2"><strong>Preferred:</strong> {{ job.preferred_skills|join:", " }}</div>
         {% endif %}
       </div>
     </section>
 
-    <section class="panel mt-3" aria-labelledby="ws-ai-overview-heading">
-      <div class="panel-header d-flex justify-content-between align-items-center">
-        <h2 id="ws-ai-overview-heading" class="panel-title">AI Candidate Overview (Advisory)</h2>
+    <!-- Collapsible Secondary Tool: GitHub & AI Candidate Overview -->
+    <details class="panel panel-ai mb-3">
+      <summary class="panel-header d-flex justify-content-between align-items-center" style="cursor: pointer;">
+        <span class="panel-title">AI Overview &amp; GitHub Evidence</span>
         {% if latest_overview %}
-          <span class="status-pill {% if latest_overview.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %}">
+          <span class="status-pill {% if latest_overview.generation_status == 'generated' %}status-teal{% else %}status-warn{% endif %}">
             {{ latest_overview.get_generation_status_display }}
           </span>
         {% endif %}
-      </div>
+      </summary>
       <div class="panel-body small">
+        <div class="mb-3 pb-3 border-bottom">
+          <div class="metric-label mb-1">GitHub Evidence (Advisory)</div>
+          {% if latest_github %}
+            <div><strong>Status:</strong> {{ latest_github.get_availability_status_display }} &bull; <strong>Coverage:</strong> {{ latest_github.skill_coverage.display_value|default:"N/A" }}</div>
+            <p class="meta-text mb-0 mt-1">{{ latest_github.neutral_notice }}</p>
+          {% else %}
+            <p class="meta-text mb-0">No GitHub analysis recorded.</p>
+          {% endif %}
+        </div>
+
+        <div class="metric-label mb-2">AI Candidate Overview (Advisory)</div>
         <form method="post" action="{% url 'ai_assistant:workspace_generate_candidate_overview' interview.pk %}" class="mb-2" data-ai-loading-form>
           {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-secondary" data-loading-label="Generating...">
-            {% if latest_overview %}Refresh Candidate Overview{% else %}Generate Candidate Overview{% endif %}
+          <button type="submit" class="btn btn-sm btn-ai" data-loading-label="Generating...">
+            {% if latest_overview %}Refresh AI Overview{% else %}Generate AI Overview{% endif %}
           </button>
         </form>
         {% if latest_overview %}
@@ -112,19 +109,20 @@
             <strong>Suggested Focus:</strong>
             <ul class="mb-1 ps-3">{% for f in latest_overview.structured_output.suggested_interview_focus %}<li>{{ f }}</li>{% endfor %}</ul>
           {% endif %}
-          <div class="text-muted">{{ latest_overview.structured_output.missing_github_notice }}</div>
+          <div class="meta-text">{{ latest_overview.structured_output.missing_github_notice }}</div>
         {% else %}
-          <p class="text-muted mb-0">Generate a brief grounded overview before or during prep.</p>
+          <p class="meta-text mb-0">Optional pre-interview candidate summary.</p>
         {% endif %}
       </div>
-    </section>
+    </details>
   </div>
 
-  <!-- Right Column: Human-Led Interview Notes & Structured Evaluation -->
-  <div class="col-lg-7">
-    <section class="panel mb-3" aria-labelledby="ws-notes-heading">
+  <!-- Right Column: Core Interview Workflow -->
+  <div class="col-lg-8">
+    <!-- 1. Questions & Answer Notes -->
+    <section class="panel panel-interview mb-3" aria-labelledby="ws-notes-heading">
       <div class="panel-header d-flex justify-content-between align-items-center">
-        <h2 id="ws-notes-heading" class="panel-title">Interview Questions &amp; Candidate Answer Notes</h2>
+        <h2 id="ws-notes-heading" class="panel-title">Interview Questions &amp; Answer Notes</h2>
         {% if note_obj.is_draft %}
           <span class="status-pill status-neutral">Draft</span>
         {% endif %}
@@ -137,21 +135,31 @@
           {% if note_obj.question_responses %}
             {% for q in note_obj.question_responses %}
               <div class="pb-3 mb-3 border-bottom">
-                <div class="form-check mb-1">
-                  <input
-                    id="asked-{{ q.question_id }}"
-                    type="checkbox"
-                    name="asked_{{ q.question_id }}"
-                    class="form-check-input"
-                    {% if q.asked %}checked{% endif %}
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+                  <div class="form-check">
+                    <input
+                      id="asked-{{ q.question_id }}"
+                      type="checkbox"
+                      name="asked_{{ q.question_id }}"
+                      class="form-check-input"
+                      {% if q.asked %}checked{% endif %}
+                    >
+                    <label for="asked-{{ q.question_id }}" class="form-check-label small fw-semibold">
+                      {{ forloop.counter }}. {{ q.prompt }}
+                      <span class="meta-text fw-normal">({{ q.category }}, {{ q.difficulty }})</span>
+                    </label>
+                  </div>
+                  <button
+                    type="submit"
+                    form="followup-form-{{ q.question_id }}"
+                    class="btn btn-sm btn-ai"
+                    onclick="document.getElementById('followup-answer-{{ q.question_id }}').value = document.getElementById('ans-{{ q.question_id }}').value;"
                   >
-                  <label for="asked-{{ q.question_id }}" class="form-check-label small fw-semibold">
-                    {{ forloop.counter }}. {{ q.prompt }}
-                    <span class="text-muted fw-normal">({{ q.category }}, {{ q.difficulty }})</span>
-                  </label>
+                    Suggest Follow-up
+                  </button>
                 </div>
                 {% if q.expected_points %}
-                  <div class="small text-muted mb-1">Expected points: {{ q.expected_points }}</div>
+                  <div class="meta-text mb-2">Expected: {{ q.expected_points }}</div>
                 {% endif %}
                 <label for="ans-{{ q.question_id }}" class="visually-hidden">Candidate answer notes for question {{ forloop.counter }}</label>
                 <textarea
@@ -161,27 +169,17 @@
                   class="form-control form-control-sm"
                   placeholder="Record candidate answer summary..."
                 >{{ q.candidate_answer }}</textarea>
-                <div class="mt-1">
-                  <button
-                    type="submit"
-                    form="followup-form-{{ q.question_id }}"
-                    class="btn btn-sm btn-outline-secondary"
-                    onclick="document.getElementById('followup-answer-{{ q.question_id }}').value = document.getElementById('ans-{{ q.question_id }}').value;"
-                  >
-                    Suggest Follow-up Questions
-                  </button>
-                </div>
               </div>
             {% endfor %}
           {% else %}
-            <p class="small text-muted mb-3">No structured template questions assigned; record your observations below.</p>
+            <p class="meta-text mb-3">No template questions assigned; capture observations below.</p>
           {% endif %}
 
           <div class="mb-3">
-            <label for="wsObservations" class="form-label small fw-medium">General Interview Observations</label>
+            <label for="wsObservations" class="form-label">General Interview Observations</label>
             <textarea id="wsObservations" name="observations" rows="3" class="form-control form-control-sm">{{ note_obj.observations }}</textarea>
           </div>
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Save Notes as Draft</button>
+          <button type="submit" class="btn btn-action">Save Notes as Draft</button>
         </form>
 
         {% for q in note_obj.question_responses %}
@@ -197,8 +195,8 @@
         {% if latest_followups and latest_followups.structured_output.followups %}
           <details class="mt-3 pt-3 border-top small" open>
             <summary class="d-flex justify-content-between align-items-center mb-2" style="cursor: pointer;">
-              <strong>AI Follow-Up Suggestions (Optional &mdash; Interviewer Decides)</strong>
-              <span class="status-pill {% if latest_followups.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %}">
+              <strong>AI Follow-Up Suggestions (Optional)</strong>
+              <span class="status-pill {% if latest_followups.generation_status == 'generated' %}status-teal{% else %}status-warn{% endif %}">
                 {{ latest_followups.get_generation_status_display }}
               </span>
             </summary>
@@ -206,7 +204,7 @@
               {% for fu in latest_followups.structured_output.followups %}
                 <li class="mb-1">
                   <strong>{{ fu.prompt }}</strong>
-                  <div class="text-muted">{{ fu.rationale }}{% if fu.target_skill %} ({{ fu.target_skill }}){% endif %}</div>
+                  <div class="meta-text">{{ fu.rationale }}{% if fu.target_skill %} ({{ fu.target_skill }}){% endif %}</div>
                 </li>
               {% endfor %}
             </ul>
@@ -215,14 +213,17 @@
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="ws-eval-heading">
-      <div class="panel-header">
+    <!-- 2. Structured Evaluation & Recommendation -->
+    <section class="panel mb-3" aria-labelledby="ws-eval-heading">
+      <div class="panel-header d-flex justify-content-between align-items-center">
         <h2 id="ws-eval-heading" class="panel-title">Technical Evaluation &amp; Recommendation</h2>
+        {% if existing_eval %}
+          <span class="status-pill {% if existing_eval.is_draft %}status-warn{% else %}status-ready{% endif %}">
+            {% if existing_eval.is_draft %}Draft{% else %}Submitted{% endif %}
+          </span>
+        {% endif %}
       </div>
       <div class="panel-body">
-        <p class="small text-muted mb-3">
-          Interviewers provide recommendations with mandatory written reasoning. Final hiring decisions are made by Senior HR.
-        </p>
         <form method="post" novalidate>
           {% csrf_token %}
           <input type="hidden" name="form_type" value="evaluation">
@@ -234,57 +235,57 @@
 
           <div class="row g-3">
             <div class="col-md-4">
-              <label for="{{ eval_form.technical_understanding_score.id_for_label }}" class="form-label small fw-medium">{{ eval_form.technical_understanding_score.label }}</label>
+              <label for="{{ eval_form.technical_understanding_score.id_for_label }}" class="form-label">{{ eval_form.technical_understanding_score.label }}</label>
               {{ eval_form.technical_understanding_score }}
             </div>
             <div class="col-md-4">
-              <label for="{{ eval_form.problem_solving_score.id_for_label }}" class="form-label small fw-medium">{{ eval_form.problem_solving_score.label }}</label>
+              <label for="{{ eval_form.problem_solving_score.id_for_label }}" class="form-label">{{ eval_form.problem_solving_score.label }}</label>
               {{ eval_form.problem_solving_score }}
             </div>
             <div class="col-md-4">
-              <label for="{{ eval_form.communication_score.id_for_label }}" class="form-label small fw-medium">{{ eval_form.communication_score.label }}</label>
+              <label for="{{ eval_form.communication_score.id_for_label }}" class="form-label">{{ eval_form.communication_score.label }}</label>
               {{ eval_form.communication_score }}
             </div>
             <div class="col-12">
-              <label for="{{ eval_form.strengths.id_for_label }}" class="form-label small fw-medium">{{ eval_form.strengths.label }}</label>
+              <label for="{{ eval_form.strengths.id_for_label }}" class="form-label">{{ eval_form.strengths.label }}</label>
               {{ eval_form.strengths }}
               {% for error in eval_form.strengths.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
             </div>
             <div class="col-12">
-              <label for="{{ eval_form.areas_for_improvement.id_for_label }}" class="form-label small fw-medium">{{ eval_form.areas_for_improvement.label }}</label>
+              <label for="{{ eval_form.areas_for_improvement.id_for_label }}" class="form-label">{{ eval_form.areas_for_improvement.label }}</label>
               {{ eval_form.areas_for_improvement }}
             </div>
             <div class="col-12">
-              <label for="{{ eval_form.assessment_evidence.id_for_label }}" class="form-label small fw-medium">{{ eval_form.assessment_evidence.label }}</label>
+              <label for="{{ eval_form.assessment_evidence.id_for_label }}" class="form-label">{{ eval_form.assessment_evidence.label }}</label>
               {{ eval_form.assessment_evidence }}
             </div>
             <div class="col-md-4">
-              <label for="{{ eval_form.recommendation.id_for_label }}" class="form-label small fw-medium">{{ eval_form.recommendation.label }}</label>
+              <label for="{{ eval_form.recommendation.id_for_label }}" class="form-label">{{ eval_form.recommendation.label }}</label>
               {{ eval_form.recommendation }}
               {% for error in eval_form.recommendation.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
             </div>
             <div class="col-md-8">
-              <label for="{{ eval_form.recommendation_reason.id_for_label }}" class="form-label small fw-medium">{{ eval_form.recommendation_reason.label }}</label>
+              <label for="{{ eval_form.recommendation_reason.id_for_label }}" class="form-label">{{ eval_form.recommendation_reason.label }}</label>
               {{ eval_form.recommendation_reason }}
               {% for error in eval_form.recommendation_reason.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
             </div>
             <div class="col-12">
-              <label for="{{ eval_form.additional_comments.id_for_label }}" class="form-label small fw-medium">{{ eval_form.additional_comments.label }}</label>
+              <label for="{{ eval_form.additional_comments.id_for_label }}" class="form-label">{{ eval_form.additional_comments.label }}</label>
               {{ eval_form.additional_comments }}
             </div>
           </div>
 
           <div class="mt-3 d-flex flex-wrap gap-2">
-            <button type="submit" name="eval_action" value="save_draft" class="btn btn-sm btn-outline-secondary">
-              Save Evaluation Draft
+            <button type="submit" name="eval_action" value="save_draft" class="btn btn-outline-secondary">
+              Save Draft
             </button>
-            <button type="submit" name="eval_action" value="submit" class="btn btn-sm btn-navy">
-              {% if existing_eval and not existing_eval.is_draft %}Update Evaluation (Save Revision){% else %}Submit Evaluation &amp; Recommendation{% endif %}
+            <button type="submit" name="eval_action" value="submit" class="btn btn-action">
+              {% if existing_eval and not existing_eval.is_draft %}Update Evaluation{% else %}Submit Recommendation{% endif %}
             </button>
           </div>
-          {% if existing_eval %}
-            <div class="small text-muted mt-2">
-              Status: {% if existing_eval.is_draft %}Draft (not yet submitted){% else %}Submitted {{ existing_eval.submitted_at|date:"Y-m-d H:i" }} UTC{% endif %}
+          {% if existing_eval and not existing_eval.is_draft %}
+            <div class="meta-text mt-2">
+              Submitted {{ existing_eval.submitted_at|date:"Y-m-d H:i" }} UTC
               {% if existing_eval.revision_history %} &bull; {{ existing_eval.revision_history|length }} prior revision{{ existing_eval.revision_history|length|pluralize }}{% endif %}
             </div>
           {% endif %}
@@ -292,11 +293,11 @@
       </div>
     </section>
 
-    <!-- Confidential HR Clarification Threads -->
-    <section class="panel mt-3" aria-labelledby="ws-clar-heading">
-      <div class="panel-header">
-        <h2 id="ws-clar-heading" class="panel-title">HR Clarification Requests ({{ clarification_threads|length }})</h2>
-      </div>
+    <!-- 3. Collapsible Clarification Requests -->
+    <details class="panel panel-pending mb-3" {% if clarification_threads %}open{% endif %}>
+      <summary class="panel-header d-flex justify-content-between align-items-center" style="cursor: pointer;">
+        <span class="panel-title">HR Clarification Requests ({{ clarification_threads|length }})</span>
+      </summary>
       <div class="panel-body small">
         {% if clarification_threads %}
           {% for th in clarification_threads %}
@@ -318,42 +319,42 @@
                   {% csrf_token %}
                   <label for="ws-clar-{{ th.pk }}" class="visually-hidden">Reply</label>
                   <input id="ws-clar-{{ th.pk }}" type="text" name="reply" class="form-control form-control-sm" placeholder="Reply to HR clarification...">
-                  <button type="submit" class="btn btn-sm btn-outline-secondary">Send Reply</button>
+                  <button type="submit" class="btn btn-sm btn-action">Send</button>
                 </form>
               {% endif %}
             </div>
           {% endfor %}
         {% else %}
-          <p class="text-muted mb-0">No HR clarification questions for this interview.</p>
+          <p class="meta-text mb-0">No clarification questions for this interview.</p>
         {% endif %}
       </div>
-    </section>
+    </details>
 
-    <!-- Post-Interview AI Summary & Private Candidate Feedback Draft -->
-    <section class="panel mt-3" aria-labelledby="ws-ai-summary-heading">
-      <div class="panel-header d-flex justify-content-between align-items-center">
-        <h2 id="ws-ai-summary-heading" class="panel-title">AI Drafts &amp; Human-Verified Candidate Feedback</h2>
-        <span class="status-pill status-neutral">AI Draft / Advisory</span>
-      </div>
+    <!-- 4. Collapsible Post-Interview AI Summary & Feedback Verification -->
+    <details class="panel panel-ai" {% if verified_feedback and verified_feedback.return_reason %}open{% endif %}>
+      <summary class="panel-header d-flex justify-content-between align-items-center" style="cursor: pointer;">
+        <span class="panel-title">Post-Interview AI Summary &amp; Feedback Verification</span>
+        <span class="status-pill status-teal">AI Draft / Advisory</span>
+      </summary>
       <div class="panel-body small">
         <div class="d-flex flex-wrap gap-2 mb-3">
           <form method="post" action="{% url 'ai_assistant:interview_generate_summary' interview.pk %}" data-ai-loading-form>
             {% csrf_token %}
             <input type="hidden" name="return_to" value="workspace">
-            <button type="submit" class="btn btn-sm btn-navy" data-loading-label="Summarizing...">Generate AI Summary</button>
+            <button type="submit" class="btn btn-sm btn-ai" data-loading-label="Summarizing...">Generate AI Summary</button>
           </form>
           <form method="post" action="{% url 'ai_assistant:interview_generate_feedback_draft' interview.pk %}" data-ai-loading-form>
             {% csrf_token %}
             <input type="hidden" name="return_to" value="workspace">
-            <button type="submit" class="btn btn-sm btn-outline-secondary" data-loading-label="Drafting...">Generate Private Feedback Draft</button>
+            <button type="submit" class="btn btn-sm btn-outline-secondary" data-loading-label="Drafting...">Generate Feedback Draft</button>
           </form>
         </div>
 
         {% if latest_summary %}
           <div class="pb-3 mb-3 border-bottom">
             <div class="d-flex justify-content-between align-items-center mb-1">
-              <strong>AI Interview Summary ({{ latest_summary.get_review_status_display }})</strong>
-              <span class="text-muted">{{ latest_summary.model_identifier }}</span>
+              <strong>AI Summary ({{ latest_summary.get_review_status_display }})</strong>
+              <span class="meta-text">{{ latest_summary.model_identifier }}</span>
             </div>
             {% if latest_summary.structured_output.insufficient_evidence %}
               <div class="alert alert-warning py-2 mb-2">{{ latest_summary.structured_output.insufficient_evidence_reason }}</div>
@@ -361,7 +362,7 @@
             <form method="post" action="{% url 'ai_assistant:interview_edit_summary' interview.pk latest_summary.pk %}">
               {% csrf_token %}
               <input type="hidden" name="return_to" value="workspace">
-              <label for="wsEditedSummary" class="form-label fw-medium mb-1">Editable Summary (Human edits preserve AI original)</label>
+              <label for="wsEditedSummary" class="form-label mb-1">Editable Summary</label>
               <textarea id="wsEditedSummary" name="edited_summary" rows="3" class="form-control form-control-sm mb-2">{{ latest_summary.human_edited_output.narrative_summary|default:latest_summary.structured_output.narrative_summary }}</textarea>
               <button type="submit" class="btn btn-sm btn-outline-secondary">Save Summary Revision</button>
             </form>
@@ -369,27 +370,23 @@
         {% endif %}
 
         {% if latest_feedback %}
-          <div class="mb-3 pb-3 border-bottom">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <strong>AI Candidate Feedback Draft (Raw AI Output)</strong>
-              <span class="status-pill status-warn">{{ latest_feedback.get_review_status_display }}</span>
-            </div>
-            <form method="post" action="{% url 'interviews:interviewer_feedback_review' interview.pk %}" class="mb-2">
+          <div class="mb-3 pb-3 border-bottom d-flex justify-content-between align-items-center">
+            <span><strong>AI Feedback Draft</strong> ({{ latest_feedback.get_review_status_display }})</span>
+            <form method="post" action="{% url 'interviews:interviewer_feedback_review' interview.pk %}">
               {% csrf_token %}
               <input type="hidden" name="action" value="import_ai">
               <input type="hidden" name="artifact_id" value="{{ latest_feedback.pk }}">
-              <button type="submit" class="btn btn-sm btn-outline-secondary">Load AI Draft into Human Verification Form</button>
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Load into Verification Form</button>
             </form>
           </div>
         {% endif %}
 
-        <!-- Human-Verified Candidate Feedback Form -->
         <div>
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <strong>Human-Verified Candidate Feedback <span class="text-muted fw-normal">(Requires Senior HR Approval Before Candidate Sees)</span></strong>
+            <strong>Human-Verified Feedback</strong>
             {% if verified_feedback %}
               <span class="status-pill {% if verified_feedback.is_published %}status-ready{% else %}status-warn{% endif %}">
-                Human-Verified: {{ verified_feedback.get_workflow_status_display }} (v{{ verified_feedback.version_number }})
+                {{ verified_feedback.get_workflow_status_display }} (v{{ verified_feedback.version_number }})
               </span>
             {% endif %}
           </div>
@@ -400,18 +397,18 @@
             {% csrf_token %}
             {% for field in verified_feedback_form %}
               <div class="mb-2">
-                <label for="{{ field.id_for_label }}" class="form-label fw-medium mb-1">{{ field.label }}</label>
+                <label for="{{ field.id_for_label }}" class="form-label mb-1">{{ field.label }}</label>
                 {{ field }}
               </div>
             {% endfor %}
             <div class="d-flex flex-wrap gap-2">
               <button type="submit" name="action" value="save_draft" class="btn btn-sm btn-outline-secondary">Save Feedback Draft</button>
-              <button type="submit" name="action" value="save_and_review" class="btn btn-sm btn-navy">Save &amp; Mark Interviewer Reviewed</button>
+              <button type="submit" name="action" value="save_and_review" class="btn btn-sm btn-action">Save &amp; Mark Reviewed</button>
             </div>
           </form>
         </div>
       </div>
-    </section>
+    </details>
   </div>
 </div>
 {% endblock %}

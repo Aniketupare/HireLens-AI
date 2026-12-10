@@ -6,9 +6,9 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <div>
     <h1 class="page-title">Job Postings</h1>
-    <p class="page-subtitle mb-0">Create, publish, and manage open roles for {{ active_org.name }}.</p>
+    <p class="page-subtitle mb-0">Manage open roles for {{ active_org.name }}.</p>
   </div>
-  <a href="{% url 'recruitment:hr_job_create' %}" class="btn btn-sm btn-navy">Create Job</a>
+  <a href="{% url 'recruitment:hr_job_create' %}" class="btn btn-action">Create Job</a>
 </div>
 
 <search class="panel p-3 mb-3">
@@ -36,7 +36,7 @@
       </select>
     </div>
     <div class="col-md-2 d-flex gap-1">
-      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+      <button type="submit" class="btn btn-sm btn-action">Filter</button>
       <a href="{% url 'recruitment:hr_job_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
     </div>
   </form>
@@ -90,7 +90,7 @@
                 {% if job.status != 'published' %}
                   <form method="post" action="{% url 'recruitment:hr_job_publish' job.pk %}" class="d-inline">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-navy">Publish</button>
+                    <button type="submit" class="btn btn-sm btn-action">Publish</button>
                   </form>
                 {% endif %}
                 {% if job.status != 'closed' %}

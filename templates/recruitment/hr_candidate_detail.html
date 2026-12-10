@@ -13,106 +13,353 @@
     </p>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    <a href="{% url 'recruitment:hr_candidate_edit' candidate.pk %}" class="btn btn-sm btn-navy">Edit / Confirm Details</a>
+    <a href="{% url 'recruitment:hr_candidate_edit' candidate.pk %}" class="btn btn-action">Edit / Confirm Details</a>
     {% if is_senior_hr %}
-      <a href="{% url 'recruitment:hr_candidate_export' candidate.pk %}" class="btn btn-sm btn-outline-secondary">Export Dossier (JSON)</a>
+      <a href="{% url 'recruitment:hr_candidate_export' candidate.pk %}" class="btn btn-outline-secondary">Export Dossier</a>
     {% endif %}
-    <a href="{% url 'recruitment:hr_candidate_list' %}" class="btn btn-sm btn-outline-secondary">All Candidates</a>
+    <a href="{% url 'recruitment:hr_candidate_list' %}" class="btn btn-outline-secondary">All Candidates</a>
   </div>
 </div>
 
 {% if candidate.needs_manual_confirmation %}
   <div class="alert alert-warning py-2 small mb-3" role="status">
-    Some extracted resume fields require manual HR confirmation:
+    Fields requiring HR confirmation:
     <strong>{{ candidate.fields_requiring_confirmation|join:", " }}</strong>.
     <a href="{% url 'recruitment:hr_candidate_edit' candidate.pk %}" class="alert-link ms-1">Review and confirm</a>.
   </div>
 {% endif %}
 
-<nav class="section-nav mb-3" aria-label="Candidate dossier sections">
-  <a href="#sec-overview" class="section-nav-link">Overview</a>
-  <a href="#sec-skills" class="section-nav-link">Skills</a>
-  <a href="#sec-applications" class="section-nav-link">Applications ({{ applications|length }})</a>
-  <a href="#sec-resume" class="section-nav-link">Resumes ({{ resumes|length }})</a>
-  <a href="#sec-timeline" class="section-nav-link">History ({{ timeline_page.paginator.count }})</a>
-  <a href="#sec-github" class="section-nav-link">GitHub</a>
-  <a href="#sec-interviews" class="section-nav-link">Interviews ({{ candidate_interviews|length }})</a>
-  <a href="#sec-decisions" class="section-nav-link">Decisions ({{ candidate_decisions|length }})</a>
-  <a href="#sec-offers" class="section-nav-link">Offers &amp; Onboarding</a>
-  <a href="#sec-notes" class="section-nav-link">Notes</a>
-</nav>
+<div data-tabs data-default-tab="{% if timeline_q or event_type_filter or request.GET.history_page %}history{% else %}overview{% endif %}">
+  <div role="tablist" focusgroup="tablist nomemory" aria-label="Candidate dossier tabs" class="hl-tablist mb-4">
+    <button type="button" role="tab" id="tab-overview" data-tab-target="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0" class="hl-tab">
+      Overview
+    </button>
+    <button type="button" role="tab" id="tab-resume-skills" data-tab-target="resume-skills" aria-controls="panel-resume-skills" aria-selected="false" tabindex="-1" class="hl-tab">
+      Resume &amp; Skills ({{ resumes|length }})
+    </button>
+    <button type="button" role="tab" id="tab-github" data-tab-target="github" aria-controls="panel-github" aria-selected="false" tabindex="-1" class="hl-tab">
+      GitHub
+    </button>
+    <button type="button" role="tab" id="tab-applications" data-tab-target="applications" aria-controls="panel-applications" aria-selected="false" tabindex="-1" class="hl-tab">
+      Applications ({{ applications|length }})
+    </button>
+    <button type="button" role="tab" id="tab-interviews" data-tab-target="interviews" aria-controls="panel-interviews" aria-selected="false" tabindex="-1" class="hl-tab">
+      Interviews ({{ candidate_interviews|length }})
+    </button>
+    <button type="button" role="tab" id="tab-feedback-decisions" data-tab-target="feedback-decisions" aria-controls="panel-feedback-decisions" aria-selected="false" tabindex="-1" class="hl-tab">
+      Feedback &amp; Decisions
+    </button>
+    <button type="button" role="tab" id="tab-offers-onboarding" data-tab-target="offers-onboarding" aria-controls="panel-offers-onboarding" aria-selected="false" tabindex="-1" class="hl-tab">
+      Offers &amp; Onboarding
+    </button>
+    <button type="button" role="tab" id="tab-history" data-tab-target="history" aria-controls="panel-history" aria-selected="false" tabindex="-1" class="hl-tab">
+      Activity History ({{ timeline_page.paginator.count }})
+    </button>
+  </div>
 
-<div class="row g-3">
-  <div class="col-lg-7">
-    <!-- 1. Overview -->
-    <details id="sec-overview" class="panel mb-3" aria-labelledby="section-overview" open>
-      <summary class="panel-header">
-        <h2 id="section-overview" class="panel-title">Overview</h2>
-      </summary>
-      <div class="panel-body">
-        <dl class="row small mb-2">
-          <dt class="col-sm-3 text-muted">Source</dt>
-          <dd class="col-sm-9">{{ candidate.get_source_display }}</dd>
-          <dt class="col-sm-3 text-muted">Summary</dt>
-          <dd class="col-sm-9">{{ candidate.professional_summary|default:"No summary provided." }}</dd>
-          <dt class="col-sm-3 text-muted">GitHub</dt>
-          <dd class="col-sm-9">
-            {% if candidate.github_url %}<a href="{{ candidate.github_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.github_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
-          </dd>
-          <dt class="col-sm-3 text-muted">LinkedIn</dt>
-          <dd class="col-sm-9">
-            {% if candidate.linkedin_url %}<a href="{{ candidate.linkedin_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.linkedin_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
-          </dd>
-          <dt class="col-sm-3 text-muted">Portfolio</dt>
-          <dd class="col-sm-9">
-            {% if candidate.portfolio_url %}<a href="{{ candidate.portfolio_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.portfolio_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
-          </dd>
-        </dl>
-
-        {% if candidate.experience %}
-          <h3 class="h6 mt-3 mb-1">Experience</h3>
-          <ul class="small mb-2">
-            {% for item in candidate.experience %}<li>{{ item }}</li>{% endfor %}
-          </ul>
-        {% endif %}
-        {% if candidate.education %}
-          <h3 class="h6 mt-3 mb-1">Education</h3>
-          <ul class="small mb-2">
-            {% for item in candidate.education %}<li>{{ item }}</li>{% endfor %}
-          </ul>
-        {% endif %}
-        {% if candidate.projects %}
-          <h3 class="h6 mt-3 mb-1">Projects</h3>
-          <ul class="small mb-0">
-            {% for item in candidate.projects %}<li>{{ item }}</li>{% endfor %}
-          </ul>
-        {% endif %}
-      </div>
-    </details>
-
-    <!-- 2. Skills -->
-    <details id="sec-skills" class="panel mb-3" aria-labelledby="section-skills" open>
-      <summary class="panel-header">
-        <h2 id="section-skills" class="panel-title">Skills</h2>
-      </summary>
-      <div class="panel-body">
-        {% if candidate.technical_skills %}
-          <div class="d-flex flex-wrap gap-1">
-            {% for skill in candidate.technical_skills %}
-              <span class="status-pill status-neutral">{{ skill }}</span>
-            {% endfor %}
+  <!-- 1. Overview -->
+  <div role="tabpanel" id="panel-overview" data-tab-panel="overview" aria-labelledby="tab-overview">
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <section class="panel mb-3" aria-labelledby="section-overview">
+          <div class="panel-header d-flex justify-content-between align-items-center">
+            <h2 id="section-overview" class="panel-title">Candidate Overview</h2>
+            <span class="status-pill status-neutral">{{ candidate.get_source_display }}</span>
           </div>
-        {% else %}
-          <p class="small text-muted mb-0">No skills extracted or entered yet.</p>
-        {% endif %}
-      </div>
-    </details>
+          <div class="panel-body">
+            <dl class="row small mb-3">
+              <dt class="col-sm-3 text-muted">Summary</dt>
+              <dd class="col-sm-9">{{ candidate.professional_summary|default:"No summary provided." }}</dd>
+              <dt class="col-sm-3 text-muted">GitHub</dt>
+              <dd class="col-sm-9">
+                {% if candidate.github_url %}<a href="{{ candidate.github_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.github_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
+              </dd>
+              <dt class="col-sm-3 text-muted">LinkedIn</dt>
+              <dd class="col-sm-9">
+                {% if candidate.linkedin_url %}<a href="{{ candidate.linkedin_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.linkedin_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
+              </dd>
+              <dt class="col-sm-3 text-muted">Portfolio</dt>
+              <dd class="col-sm-9 mb-0">
+                {% if candidate.portfolio_url %}<a href="{{ candidate.portfolio_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.portfolio_url }}</a>{% else %}<span class="text-muted">Not listed</span>{% endif %}
+              </dd>
+            </dl>
 
-    <!-- 3. Applications -->
-    <details id="sec-applications" class="panel mb-3" aria-labelledby="section-applications" open>
-      <summary class="panel-header">
+            <div class="pt-3 border-top">
+              <div class="metric-label mb-2">Key Skills</div>
+              {% if candidate.technical_skills %}
+                <div class="d-flex flex-wrap gap-1">
+                  {% for skill in candidate.technical_skills|slice:":12" %}
+                    <span class="status-pill status-neutral">{{ skill }}</span>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="meta-text mb-0">No skills extracted or entered yet.</p>
+              {% endif %}
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="section-snapshot-apps">
+          <div class="panel-header">
+            <h2 id="section-snapshot-apps" class="panel-title">Current Applications &amp; Status</h2>
+          </div>
+          <div class="panel-body p-0">
+            {% if applications %}
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="ps-3">Role</th>
+                      <th scope="col">Skill Match</th>
+                      <th scope="col" class="pe-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for app in applications %}
+                      <tr>
+                        <td class="ps-3 fw-medium">{{ app.job.title }}</td>
+                        <td class="meta-text">{{ app.skill_match_percent|floatformat:0 }}%</td>
+                        <td class="pe-3"><span class="status-pill status-neutral">{{ app.get_status_display }}</span></td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="p-3 meta-text">No active job applications linked.</div>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+
+      <div class="col-lg-5">
+        <section class="panel mb-3" aria-labelledby="section-notes">
+          <div class="panel-header">
+            <h2 id="section-notes" class="panel-title">Internal Notes (Confidential HR)</h2>
+          </div>
+          <div class="panel-body">
+            <form method="post" action="{% url 'recruitment:hr_candidate_add_note' candidate.pk %}" class="mb-3 pb-3 border-bottom">
+              {% csrf_token %}
+              <div class="mb-2">
+                <label for="{{ note_form.content.id_for_label }}" class="form-label mb-1">
+                  {{ note_form.content.label }}
+                </label>
+                {{ note_form.content }}
+              </div>
+              <button type="submit" class="btn btn-sm btn-action">Add Internal Note</button>
+            </form>
+
+            {% if internal_notes %}
+              <ul class="list-unstyled mb-0">
+                {% for note in internal_notes %}
+                  <li class="pb-2 mb-2 border-bottom">
+                    <div class="d-flex justify-content-between meta-text">
+                      <span class="fw-medium text-dark">{{ note.author_name }}</span>
+                      <span>{{ note.created_at|date:"Y-m-d H:i" }}</span>
+                    </div>
+                    <p class="small mb-0 mt-1">{{ note.content }}</p>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="meta-text mb-0">No internal notes recorded yet.</p>
+            {% endif %}
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="section-recent-events-preview">
+          <div class="panel-header">
+            <h2 id="section-recent-events-preview" class="panel-title">Latest Activity</h2>
+          </div>
+          <div class="panel-body small">
+            {% if timeline_page %}
+              <ul class="list-unstyled mb-0">
+                {% for event in timeline_page|slice:":4" %}
+                  <li class="pb-2 mb-2 border-bottom">
+                    <div class="d-flex justify-content-between gap-2">
+                      <span class="fw-medium">{{ event.event_title }}</span>
+                      <span class="meta-text text-nowrap">{{ event.created_at|date:"Y-m-d" }}</span>
+                    </div>
+                    <div class="meta-text">{{ event.responsible_user_name|default:"System" }}</div>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="meta-text mb-0">No activity recorded yet.</p>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Resume & Skills -->
+  <div role="tabpanel" id="panel-resume-skills" data-tab-panel="resume-skills" aria-labelledby="tab-resume-skills" hidden="until-found">
+    <div class="row g-3">
+      <div class="col-lg-5">
+        <section class="panel mb-3" aria-labelledby="section-skills">
+          <div class="panel-header">
+            <h2 id="section-skills" class="panel-title">Technical Skills &amp; Background</h2>
+          </div>
+          <div class="panel-body">
+            {% if candidate.technical_skills %}
+              <div class="d-flex flex-wrap gap-1 mb-3">
+                {% for skill in candidate.technical_skills %}
+                  <span class="status-pill status-neutral">{{ skill }}</span>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="meta-text mb-3">No skills extracted or entered yet.</p>
+            {% endif %}
+
+            {% if candidate.experience %}
+              <h3 class="h6 mb-1">Experience</h3>
+              <ul class="small mb-3">
+                {% for item in candidate.experience %}<li>{{ item }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+            {% if candidate.education %}
+              <h3 class="h6 mb-1">Education</h3>
+              <ul class="small mb-3">
+                {% for item in candidate.education %}<li>{{ item }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+            {% if candidate.projects %}
+              <h3 class="h6 mb-1">Projects</h3>
+              <ul class="small mb-0">
+                {% for item in candidate.projects %}<li>{{ item }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+
+      <div class="col-lg-7">
+        <section class="panel" aria-labelledby="section-resume">
+          <div class="panel-header">
+            <h2 id="section-resume" class="panel-title">Resume Versions ({{ resumes|length }})</h2>
+          </div>
+          <div class="panel-body">
+            <form method="post" action="{% url 'recruitment:hr_candidate_upload_resume' candidate.pk %}" enctype="multipart/form-data" class="mb-3 pb-3 border-bottom">
+              {% csrf_token %}
+              <div class="row g-2 align-items-end">
+                <div class="col-md-8">
+                  <label for="{{ resume_upload_form.file.id_for_label }}" class="form-label mb-1">
+                    Upload replacement resume
+                  </label>
+                  {{ resume_upload_form.file }}
+                </div>
+                <div class="col-md-4">
+                  <button type="submit" class="btn btn-sm btn-action w-100">Upload New Version</button>
+                </div>
+              </div>
+              <div class="form-check mt-2">
+                <input id="hrUploadUseAi" type="checkbox" name="use_ai_extraction" value="1" class="form-check-input">
+                <label for="hrUploadUseAi" class="form-check-label meta-text">
+                  Run optional Gemini AI structured extraction (resume text sent without storing history)
+                </label>
+              </div>
+            </form>
+
+            {% if resumes %}
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <caption class="visually-hidden">Resume version history</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Version</th>
+                      <th scope="col">Filename</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Uploaded</th>
+                      <th scope="col" class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for r in resumes %}
+                      <tr>
+                        <td class="fw-medium">
+                          v{{ r.version_number }}{% if r.is_current %} <span class="status-pill status-ready ms-1">Current</span>{% endif %}
+                        </td>
+                        <td class="small">{{ r.original_filename }}</td>
+                        <td class="small">
+                          {{ r.get_processing_status_display }}
+                          <div class="meta-text">{{ r.get_extraction_source_display }}</div>
+                        </td>
+                        <td class="meta-text text-nowrap">{{ r.created_at|date:"Y-m-d H:i" }}</td>
+                        <td class="text-end">
+                          <div class="d-flex flex-wrap justify-content-end gap-1">
+                            <a href="{% url 'recruitment:resume_preview' r.pk %}" class="btn btn-sm btn-outline-secondary">Preview</a>
+                            <a href="{% url 'recruitment:resume_download' r.pk %}" class="btn btn-sm btn-outline-secondary">Download</a>
+                            <form method="post" action="{% url 'ai_assistant:hr_trigger_resume_ai' candidate.pk r.pk %}" class="d-inline" data-ai-loading-form>
+                              {% csrf_token %}
+                              <button type="submit" class="btn btn-sm btn-ai" data-loading-label="Extracting...">AI Extract</button>
+                            </form>
+                          </div>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <p class="meta-text mb-0">No resume documents stored yet.</p>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. GitHub Analysis -->
+  <div role="tabpanel" id="panel-github" data-tab-panel="github" aria-labelledby="tab-github" hidden="until-found">
+    <section class="panel panel-ai" aria-labelledby="section-github">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="section-github" class="panel-title">GitHub Repository &amp; Skill Analysis (Advisory)</h2>
+        <a href="{% url 'github_analyzer:hr_github_report' candidate.pk %}" class="btn btn-sm btn-outline-secondary">Full Report</a>
+      </div>
+      <div class="panel-body">
+        <div class="row g-4">
+          <div class="col-lg-5">
+            <form method="post" action="{% url 'github_analyzer:hr_trigger_github_analysis' candidate.pk %}" data-ai-loading-form>
+              {% csrf_token %}
+              <div class="mb-2">
+                <label for="{{ github_form.github_input.id_for_label }}" class="form-label mb-1">
+                  GitHub username or URL
+                </label>
+                {{ github_form.github_input }}
+              </div>
+              <button type="submit" class="btn btn-ai" data-loading-label="Analyzing repositories...">
+                {% if latest_github %}Refresh GitHub Analysis{% else %}Analyze GitHub{% endif %}
+              </button>
+            </form>
+          </div>
+          <div class="col-lg-7">
+            {% if latest_github %}
+              <dl class="row small mb-2">
+                <dt class="col-sm-4 text-muted">Status</dt>
+                <dd class="col-sm-8">{{ latest_github.get_availability_status_display }}</dd>
+                <dt class="col-sm-4 text-muted">Skill Evidence</dt>
+                <dd class="col-sm-8">{{ latest_github.skill_coverage.display_value|default:"N/A" }}</dd>
+                <dt class="col-sm-4 text-muted">Analyzed Files</dt>
+                <dd class="col-sm-8">{{ latest_github.code_quality_summary.analyzed_file_count|default:"0" }}</dd>
+              </dl>
+              <p class="meta-text mb-3">{{ latest_github.neutral_notice }}</p>
+              <a href="{% url 'github_analyzer:hr_github_report' candidate.pk %}" class="btn btn-sm btn-action">View Explainable Evidence</a>
+            {% else %}
+              <p class="meta-text mb-0">No GitHub analysis run yet. Missing GitHub profiles are treated neutrally.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. Applications -->
+  <div role="tabpanel" id="panel-applications" data-tab-panel="applications" aria-labelledby="tab-applications" hidden="until-found">
+    <section class="panel" aria-labelledby="section-applications">
+      <div class="panel-header">
         <h2 id="section-applications" class="panel-title">Applications ({{ applications|length }})</h2>
-      </summary>
+      </div>
       <div class="panel-body p-0">
         {% if applications %}
           <div class="table-responsive">
@@ -123,7 +370,7 @@
                   <th scope="col" class="ps-3">Job</th>
                   <th scope="col">Skill Overlap</th>
                   <th scope="col">Status</th>
-                  <th scope="col" class="pe-3">Update Stage</th>
+                  <th scope="col" class="pe-3">Stage Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -131,12 +378,12 @@
                   <tr>
                     <td class="ps-3">
                       <div class="fw-medium">{{ app.job.title }}</div>
-                      <div class="small text-muted">Applied {{ app.applied_at|date:"Y-m-d" }}</div>
+                      <div class="meta-text">Applied {{ app.applied_at|date:"Y-m-d" }}</div>
                     </td>
                     <td class="small">
                       {{ app.skill_match_percent|floatformat:0 }}%
                       {% if app.missing_required_skills %}
-                        <div class="text-muted">Missing: {{ app.missing_required_skills|join:", " }}</div>
+                        <div class="meta-text">Missing: {{ app.missing_required_skills|join:", " }}</div>
                       {% endif %}
                     </td>
                     <td><span class="status-pill status-neutral">{{ app.get_status_display }}</span></td>
@@ -148,13 +395,13 @@
                             <input type="hidden" name="next" value="{{ request.get_full_path }}">
                             {{ app.status_form.status }}
                             {{ app.status_form.note }}
-                            <button type="submit" class="btn btn-sm btn-navy">Save</button>
+                            <button type="submit" class="btn btn-sm btn-action">Save</button>
                           </form>
                         {% else %}
-                          <span class="small text-muted me-2">Stage locked</span>
+                          <span class="meta-text me-2">Stage locked</span>
                         {% endif %}
                         {% if app.status == 'shortlisted' or app.status == 'interview_scheduled' or app.status == 'interview_completed' or app.status == 'decision_pending' %}
-                          <a href="{% url 'interviews:hr_schedule_for_application' app.pk %}" class="btn btn-sm btn-outline-secondary">Schedule Interview</a>
+                          <a href="{% url 'interviews:hr_schedule_for_application' app.pk %}" class="btn btn-sm btn-interview">Schedule Interview</a>
                         {% endif %}
                         <a href="{% url 'interviews:hr_application_decision' app.pk %}" class="btn btn-sm btn-outline-secondary">Decision &amp; Feedback</a>
                       </div>
@@ -165,118 +412,285 @@
             </table>
           </div>
         {% else %}
-          <div class="p-3 small text-muted">No job applications linked to this candidate yet.</div>
+          <div class="p-3 meta-text">No job applications linked to this candidate yet.</div>
         {% endif %}
       </div>
-    </details>
-
-    <!-- 4. Resume Versions -->
-    <details id="sec-resume" class="panel mb-3" aria-labelledby="section-resume" open>
-      <summary class="panel-header">
-        <h2 id="section-resume" class="panel-title">Resume Versions ({{ resumes|length }})</h2>
-      </summary>
-      <div class="panel-body">
-        <form method="post" action="{% url 'recruitment:hr_candidate_upload_resume' candidate.pk %}" enctype="multipart/form-data" class="mb-3 pb-3 border-bottom">
-          {% csrf_token %}
-          <div class="row g-2 align-items-end">
-            <div class="col-md-8">
-              <label for="{{ resume_upload_form.file.id_for_label }}" class="form-label small fw-medium mb-1">
-                Upload replacement resume version
-              </label>
-              {{ resume_upload_form.file }}
-            </div>
-            <div class="col-md-4">
-              <button type="submit" class="btn btn-sm btn-navy">Upload New Version</button>
-            </div>
-          </div>
-          <div class="form-check mt-2">
-            <input id="hrUploadUseAi" type="checkbox" name="use_ai_extraction" value="1" class="form-check-input">
-            <label for="hrUploadUseAi" class="form-check-label small">
-              Run optional Gemini AI structured extraction (disclosure: resume text sent with provider storage off)
-            </label>
-          </div>
-        </form>
-
-        {% if resumes %}
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <caption class="visually-hidden">Resume version history</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Version</th>
-                  <th scope="col">Filename</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Uploaded</th>
-                  <th scope="col" class="text-end">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for r in resumes %}
-                  <tr>
-                    <td class="small fw-medium">
-                      v{{ r.version_number }}{% if r.is_current %} <span class="status-pill status-ready ms-1">Current</span>{% endif %}
-                    </td>
-                    <td class="small">{{ r.original_filename }}</td>
-                    <td class="small">
-                      {{ r.get_processing_status_display }}
-                      <div class="text-muted">{{ r.get_extraction_source_display }}</div>
-                    </td>
-                    <td class="small text-muted">{{ r.created_at|date:"Y-m-d H:i" }}</td>
-                    <td class="text-end">
-                      <div class="d-flex flex-wrap justify-content-end gap-1">
-                        <a href="{% url 'recruitment:resume_preview' r.pk %}" class="btn btn-sm btn-outline-secondary">Preview</a>
-                        <a href="{% url 'recruitment:resume_download' r.pk %}" class="btn btn-sm btn-outline-secondary">Download</a>
-                        <form method="post" action="{% url 'ai_assistant:hr_trigger_resume_ai' candidate.pk r.pk %}" class="d-inline" data-ai-loading-form>
-                          {% csrf_token %}
-                          <button type="submit" class="btn btn-sm btn-outline-secondary" data-loading-label="Extracting...">AI Extract</button>
-                        </form>
-                      </div>
-                    </td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% else %}
-          <p class="small text-muted mb-0">No resume documents stored yet.</p>
-        {% endif %}
-      </div>
-    </details>
+    </section>
   </div>
 
-  <div class="col-lg-5">
-    <!-- 5. Recruitment History -->
-    <details id="sec-timeline" class="panel mb-3" aria-labelledby="section-history" open>
-      <summary class="panel-header">
-        <h2 id="section-history" class="panel-title">Recruitment History</h2>
-        <span class="small text-muted ms-auto">{{ timeline_page.paginator.count }} event{{ timeline_page.paginator.count|pluralize }}</span>
-      </summary>
+  <!-- 5. Interviews -->
+  <div role="tabpanel" id="panel-interviews" data-tab-panel="interviews" aria-labelledby="tab-interviews" hidden="until-found">
+    <section class="panel panel-interview" aria-labelledby="section-interviews">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="section-interviews" class="panel-title">Interviews &amp; Panel Evaluations ({{ candidate_interviews|length }})</h2>
+        <a href="{% url 'interviews:hr_schedule_interview' %}" class="btn btn-sm btn-interview">Schedule Interview</a>
+      </div>
+      <div class="panel-body">
+        {% if candidate_interviews %}
+          {% for iv in candidate_interviews %}
+            <div class="pb-3 mb-3 border-bottom">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <a href="{% url 'interviews:hr_interview_detail' iv.pk %}" class="fw-semibold">
+                    Round {{ iv.round_number }}: {{ iv.title }} ({{ iv.application.job.title }})
+                  </a>
+                  <div class="meta-text">
+                    {{ iv.scheduled_start|date:"Y-m-d H:i" }} UTC &bull;
+                    Panel: {% for a in iv.assignments.all %}{{ a.interviewer.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}
+                  </div>
+                </div>
+                <span class="status-pill status-purple">{{ iv.get_status_display }}</span>
+              </div>
+              {% if iv.evaluations.all %}
+                <ul class="list-unstyled mt-2 mb-0 ps-3 border-start">
+                  {% for ev in iv.evaluations.all %}
+                    <li class="small mb-2">
+                      <strong>{{ ev.interviewer.full_name }}</strong> &mdash;
+                      <span class="status-pill {% if ev.recommendation == 'select' %}status-ready{% elif ev.recommendation == 'reject' %}status-danger{% else %}status-warn{% endif %}">
+                        {{ ev.get_recommendation_display }}
+                      </span>
+                      <div class="meta-text mt-1">Reason: {{ ev.recommendation_reason }}</div>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="meta-text mb-0">No interviews scheduled yet.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <!-- 6. Feedback & Decisions -->
+  <div role="tabpanel" id="panel-feedback-decisions" data-tab-panel="feedback-decisions" aria-labelledby="tab-feedback-decisions" hidden="until-found">
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <section class="panel h-100" aria-labelledby="section-decisions-history">
+          <div class="panel-header">
+            <h2 id="section-decisions-history" class="panel-title">Decisions, Feedback &amp; Appeals ({{ candidate_decisions|length }})</h2>
+          </div>
+          <div class="panel-body small">
+            {% if candidate_decisions %}
+              {% for dec in candidate_decisions %}
+                <div class="pb-2 mb-2 border-bottom">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <a href="{% url 'interviews:hr_application_decision' dec.application.pk %}" class="fw-semibold">{{ dec.application.job.title }}</a>
+                    <span class="status-pill {% if dec.status == 'approved' %}status-ready{% else %}status-warn{% endif %}">
+                      {{ dec.get_decision_display }} ({{ dec.get_status_display }})
+                    </span>
+                  </div>
+                  <div class="meta-text mt-1">{{ dec.decision_reason }}</div>
+                </div>
+              {% endfor %}
+            {% else %}
+              <p class="meta-text mb-2">No hiring decisions proposed or approved yet.</p>
+            {% endif %}
+
+            <div class="pt-2 border-top d-flex flex-wrap gap-3 meta-text">
+              {% if candidate_clarifications %}<span><strong>Clarifications:</strong> {{ candidate_clarifications|length }}</span>{% endif %}
+              {% if candidate_feedbacks %}<span><strong>Feedback Records:</strong> {{ candidate_feedbacks|length }}</span>{% endif %}
+              {% if candidate_appeals %}<span><strong>Appeals:</strong> {{ candidate_appeals|length }}</span>{% endif %}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-lg-6">
+        <section class="panel panel-ai h-100" aria-labelledby="section-ai-overview">
+          <div class="panel-header d-flex justify-content-between align-items-center">
+            <h2 id="section-ai-overview" class="panel-title">AI Candidate Overview (Advisory Draft)</h2>
+            {% if latest_overview %}
+              <span class="status-pill {% if latest_overview.generation_status == 'generated' %}status-teal{% else %}status-warn{% endif %}">
+                {{ latest_overview.get_generation_status_display }}
+              </span>
+            {% endif %}
+          </div>
+          <div class="panel-body small">
+            <p class="meta-text mb-2">
+              Sends resume excerpt, skills, job requirements, and GitHub summary to Gemini with storage disabled.
+              {% if not ai_configured %}<strong>(Fallback active)</strong>{% endif %}
+            </p>
+            <form method="post" action="{% url 'ai_assistant:hr_generate_candidate_overview' candidate.pk %}" class="mb-3 d-flex flex-wrap gap-2" data-ai-loading-form>
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-ai" data-loading-label="Generating...">
+                {% if latest_overview %}Reuse / Generate Overview{% else %}Generate Overview{% endif %}
+              </button>
+              {% if latest_overview %}
+                <button type="submit" name="force_refresh" value="1" class="btn btn-sm btn-outline-secondary" data-loading-label="Refreshing...">Refresh</button>
+              {% endif %}
+            </form>
+
+            {% if latest_overview %}
+              {% with out=latest_overview.structured_output %}
+                <p class="mb-2"><strong>Background:</strong> {{ out.candidate_background }}</p>
+                {% if out.job_relevant_strengths %}
+                  <div class="mb-1"><strong>Strengths:</strong></div>
+                  <ul class="mb-2 ps-3">{% for item in out.job_relevant_strengths %}<li>{{ item }}</li>{% endfor %}</ul>
+                {% endif %}
+                {% if out.skills_requiring_assessment %}
+                  <div class="mb-1"><strong>Assess Next:</strong></div>
+                  <ul class="mb-2 ps-3">{% for item in out.skills_requiring_assessment %}<li>{{ item }}</li>{% endfor %}</ul>
+                {% endif %}
+                {% if out.relevant_projects %}
+                  <div class="mb-1"><strong>Relevant Projects:</strong></div>
+                  <ul class="mb-2 ps-3">{% for item in out.relevant_projects %}<li>{{ item }}</li>{% endfor %}</ul>
+                {% endif %}
+                {% if out.repository_evidence_summary %}
+                  <p class="mb-2"><strong>Repository Evidence:</strong> {{ out.repository_evidence_summary }}</p>
+                {% endif %}
+                {% if out.suggested_interview_focus %}
+                  <div class="mb-1"><strong>Interview Focus:</strong></div>
+                  <ul class="mb-2 ps-3">{% for item in out.suggested_interview_focus %}<li>{{ item }}</li>{% endfor %}</ul>
+                {% endif %}
+                <div class="meta-text">{{ out.missing_github_notice }}</div>
+              {% endwith %}
+            {% else %}
+              <p class="meta-text mb-0">No AI overview generated yet.</p>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Offers & Onboarding -->
+  <div role="tabpanel" id="panel-offers-onboarding" data-tab-panel="offers-onboarding" aria-labelledby="tab-offers-onboarding" hidden="until-found">
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <section class="panel mb-3" aria-labelledby="section-offers-onboarding">
+          <div class="panel-header d-flex justify-content-between align-items-center">
+            <h2 id="section-offers-onboarding" class="panel-title">Offer Letters &amp; Onboarding</h2>
+            <a href="{% url 'onboarding:hr_offers_list' %}" class="meta-text">All Offers</a>
+          </div>
+          <div class="panel-body small">
+            {% if candidate_offers %}
+              {% for offer in candidate_offers %}
+                <div class="pb-2 mb-2 border-bottom">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <a href="{% url 'onboarding:hr_offer_detail' offer.pk %}" class="fw-semibold">{{ offer.reference_number }} &mdash; {{ offer.job_title }}</a>
+                    <span class="status-pill {% if offer.status == 'accepted' or offer.status == 'approved' %}status-ready{% elif offer.status == 'declined' or offer.status == 'withdrawn' or offer.status == 'expired' %}status-danger{% else %}status-warn{% endif %}">{{ offer.get_status_display }}</span>
+                  </div>
+                  <div class="meta-text">
+                    {{ offer.currency }} {{ offer.compensation_amount }}
+                    {% if offer.pdf_file %} &bull; <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}">Download PDF</a>{% endif %}
+                  </div>
+                </div>
+              {% endfor %}
+            {% else %}
+              <p class="meta-text mb-2">No offer letters drafted yet.</p>
+            {% endif %}
+
+            {% if candidate_onboardings %}
+              <div class="mt-2 pt-2 border-top">
+                <strong>Onboarding Records:</strong>
+                {% for ob in candidate_onboardings %}
+                  <div class="d-flex justify-content-between mt-1">
+                    <a href="{% url 'onboarding:hr_onboarding_detail' ob.pk %}">{{ ob.offer_letter.job_title }} ({{ ob.get_status_display }})</a>
+                    <span class="meta-text">{{ ob.progress_percent }}% checklist</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        </section>
+
+        {% if is_senior_hr %}
+          <section class="panel border-danger-subtle" aria-labelledby="section-data-erasure">
+            <div class="panel-header">
+              <h2 id="section-data-erasure" class="panel-title text-danger">Authorized Candidate Data Erasure (Senior HR)</h2>
+            </div>
+            <div class="panel-body small">
+              <p class="meta-text mb-2">
+                Permanently erases this candidate&apos;s records and protected files inside <strong>{{ candidate.organization.name }}</strong> only.
+              </p>
+              <form method="post" action="{% url 'recruitment:hr_candidate_erase' candidate.pk %}" class="d-flex flex-wrap gap-2 align-items-center" data-confirm="PERMANENT ACTION: Erase all candidate records in {{ candidate.organization.name }}? This cannot be undone.">
+                {% csrf_token %}
+                <label for="confirmErasureInput" class="visually-hidden">Confirm email or erase phrase</label>
+                <input id="confirmErasureInput" type="text" name="confirm_erasure" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Type {{ candidate.email|default:'ERASE ' }}{% if not candidate.email %}{{ candidate.full_name }}{% endif %}" required>
+                <button type="submit" class="btn btn-sm btn-outline-danger">Erase Candidate Records</button>
+              </form>
+            </div>
+          </section>
+        {% endif %}
+      </div>
+
+      <div class="col-lg-6">
+        <section class="panel" aria-labelledby="section-talent-pool">
+          <div class="panel-header d-flex justify-content-between align-items-center">
+            <h2 id="section-talent-pool" class="panel-title">Talent Pool</h2>
+            <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="meta-text">View Talent Pool</a>
+          </div>
+          <div class="panel-body small">
+            {% if active_talent_pool_entry %}
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                  <span class="status-pill status-ready mb-2">Active in Talent Pool</span>
+                  <div><strong>Reason:</strong> {{ active_talent_pool_entry.reason }}</div>
+                  {% if active_talent_pool_entry.skills_tags %}
+                    <div class="meta-text">Skills: {{ active_talent_pool_entry.skills_tags|join:", " }}</div>
+                  {% endif %}
+                  {% if active_talent_pool_entry.internal_notes %}
+                    <div class="meta-text">Notes: {{ active_talent_pool_entry.internal_notes }}</div>
+                  {% endif %}
+                </div>
+                <form method="post" action="{% url 'recruitment:hr_talent_pool_archive' active_talent_pool_entry.pk %}" data-confirm="Archive this candidate's talent pool entry?">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Archive Entry</button>
+                </form>
+              </div>
+            {% else %}
+              <form method="post" action="{% url 'recruitment:hr_talent_pool_add' candidate.pk %}">
+                {% csrf_token %}
+                {% for field in talent_pool_form %}
+                  <div class="mb-2">
+                    <label for="{{ field.id_for_label }}" class="form-label mb-1">{{ field.label }}</label>
+                    {{ field }}
+                  </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-sm btn-action">Save to Talent Pool</button>
+              </form>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Activity History -->
+  <div role="tabpanel" id="panel-history" data-tab-panel="history" aria-labelledby="tab-history" hidden="until-found">
+    <section class="panel" aria-labelledby="section-history">
+      <div class="panel-header d-flex justify-content-between align-items-center">
+        <h2 id="section-history" class="panel-title">Immutable Recruitment Activity History</h2>
+        <span class="meta-text">{{ timeline_page.paginator.count }} event{{ timeline_page.paginator.count|pluralize }}</span>
+      </div>
       <div class="panel-body">
         <form method="get" class="d-flex flex-wrap gap-2 mb-3">
           <label for="historySearchInput" class="visually-hidden">Search timeline history</label>
-          <input id="historySearchInput" type="search" name="timeline_q" value="{{ timeline_q }}" class="form-control form-control-sm" style="max-width: 190px;" placeholder="Search timeline...">
+          <input id="historySearchInput" type="search" name="timeline_q" value="{{ timeline_q }}" class="form-control form-control-sm" style="max-width: 240px;" placeholder="Search timeline events...">
           <label for="historyEventFilter" class="visually-hidden">Filter timeline by event type</label>
-          <select id="historyEventFilter" name="event_type" class="form-select form-select-sm" style="max-width: 210px;">
+          <select id="historyEventFilter" name="event_type" class="form-select form-select-sm" style="max-width: 240px;">
             <option value="">All event types</option>
             {% for val, label in event_type_choices %}
               <option value="{{ val }}" {% if event_type_filter == val %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+          <button type="submit" class="btn btn-sm btn-action">Filter</button>
         </form>
 
         {% if timeline_page %}
           <ul class="list-unstyled mb-0">
             {% for event in timeline_page %}
-              <li class="pb-2 mb-2 border-bottom">
+              <li class="pb-3 mb-3 border-bottom">
                 <div class="d-flex justify-content-between gap-2">
-                  <span class="small fw-semibold">{{ event.event_title }}</span>
-                  <span class="small text-muted">{{ event.created_at|date:"Y-m-d H:i" }}</span>
+                  <span class="fw-semibold small">{{ event.event_title }}</span>
+                  <span class="meta-text text-nowrap">{{ event.created_at|date:"Y-m-d H:i" }}</span>
                 </div>
                 {% if event.event_description %}
-                  <div class="small text-body-secondary">{{ event.event_description }}</div>
+                  <div class="small text-body-secondary mt-1">{{ event.event_description }}</div>
                 {% endif %}
-                <div class="small text-muted mt-1">
+                <div class="meta-text mt-1">
                   {% if event.previous_status or event.new_status %}
                     Stage: {{ event.previous_status|default:"-" }} &rarr; {{ event.new_status|default:"-" }} &bull;
                   {% endif %}
@@ -290,321 +704,20 @@
             <nav aria-label="History pagination" class="mt-3">
               <ul class="pagination pagination-sm mb-0">
                 {% if timeline_page.has_previous %}
-                  <li class="page-item"><a class="page-link" href="?history_page={{ timeline_page.previous_page_number }}&event_type={{ event_type_filter|urlencode }}&timeline_q={{ timeline_q|urlencode }}">Previous</a></li>
+                  <li class="page-item"><a class="page-link" href="?history_page={{ timeline_page.previous_page_number }}&event_type={{ event_type_filter|urlencode }}&timeline_q={{ timeline_q|urlencode }}#tab-history">Previous</a></li>
                 {% endif %}
                 <li class="page-item disabled"><span class="page-link">{{ timeline_page.number }} / {{ timeline_page.paginator.num_pages }}</span></li>
                 {% if timeline_page.has_next %}
-                  <li class="page-item"><a class="page-link" href="?history_page={{ timeline_page.next_page_number }}&event_type={{ event_type_filter|urlencode }}&timeline_q={{ timeline_q|urlencode }}">Next</a></li>
+                  <li class="page-item"><a class="page-link" href="?history_page={{ timeline_page.next_page_number }}&event_type={{ event_type_filter|urlencode }}&timeline_q={{ timeline_q|urlencode }}#tab-history">Next</a></li>
                 {% endif %}
               </ul>
             </nav>
           {% endif %}
         {% else %}
-          <p class="small text-muted mb-0">No history events recorded yet.</p>
+          <p class="meta-text mb-0">No history events recorded yet.</p>
         {% endif %}
       </div>
-    </details>
-
-    <!-- 6. Internal Notes -->
-    <details id="sec-notes" class="panel mb-3" aria-labelledby="section-notes" open>
-      <summary class="panel-header">
-        <h2 id="section-notes" class="panel-title">Internal Notes (Confidential HR Only)</h2>
-      </summary>
-      <div class="panel-body">
-        <form method="post" action="{% url 'recruitment:hr_candidate_add_note' candidate.pk %}" class="mb-3 pb-3 border-bottom">
-          {% csrf_token %}
-          <div class="mb-2">
-            <label for="{{ note_form.content.id_for_label }}" class="form-label small fw-medium mb-1">
-              {{ note_form.content.label }}
-            </label>
-            {{ note_form.content }}
-          </div>
-          <button type="submit" class="btn btn-sm btn-navy">Add Internal Note</button>
-        </form>
-
-        {% if internal_notes %}
-          <ul class="list-unstyled mb-0">
-            {% for note in internal_notes %}
-              <li class="pb-2 mb-2 border-bottom">
-                <div class="d-flex justify-content-between small text-muted">
-                  <span class="fw-medium text-dark">{{ note.author_name }}</span>
-                  <span>{{ note.created_at|date:"Y-m-d H:i" }}</span>
-                </div>
-                <p class="small mb-0 mt-1">{{ note.content }}</p>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="small text-muted mb-0">No internal notes recorded yet.</p>
-        {% endif %}
-      </div>
-    </details>
-
-    <!-- GitHub Repository & Code Quality Analysis -->
-    <details id="sec-github" class="panel mb-3" aria-labelledby="section-github" open>
-      <summary class="panel-header">
-        <h2 id="section-github" class="panel-title">GitHub Analysis (Advisory)</h2>
-        <a href="{% url 'github_analyzer:hr_github_report' candidate.pk %}" class="small ms-auto">Full report</a>
-      </summary>
-      <div class="panel-body">
-        <form method="post" action="{% url 'github_analyzer:hr_trigger_github_analysis' candidate.pk %}" class="mb-3" data-ai-loading-form>
-          {% csrf_token %}
-          <div class="mb-2">
-            <label for="{{ github_form.github_input.id_for_label }}" class="form-label small fw-medium mb-1">
-              GitHub username or URL
-            </label>
-            {{ github_form.github_input }}
-          </div>
-          <button type="submit" class="btn btn-sm btn-action" data-loading-label="Analyzing repositories...">
-            {% if latest_github %}Refresh GitHub Analysis{% else %}Analyze GitHub{% endif %}
-          </button>
-        </form>
-
-        {% if latest_github %}
-          <dl class="row small mb-2">
-            <dt class="col-sm-5 text-muted">Status</dt>
-            <dd class="col-sm-7">{{ latest_github.get_availability_status_display }}</dd>
-            <dt class="col-sm-5 text-muted">Skill Evidence</dt>
-            <dd class="col-sm-7">{{ latest_github.skill_coverage.display_value|default:"N/A" }}</dd>
-            <dt class="col-sm-5 text-muted">Analyzed Files</dt>
-            <dd class="col-sm-7">{{ latest_github.code_quality_summary.analyzed_file_count|default:"0" }}</dd>
-          </dl>
-          <p class="small text-muted mb-2">{{ latest_github.neutral_notice }}</p>
-          <a href="{% url 'github_analyzer:hr_github_report' candidate.pk %}" class="btn btn-sm btn-outline-secondary">View Explainable Evidence</a>
-        {% else %}
-          <p class="small text-muted mb-0">
-            No GitHub analysis run yet. Missing GitHub profiles are treated neutrally.
-          </p>
-        {% endif %}
-      </div>
-    </details>
-
-    <!-- Interviews & Panel Evaluations History -->
-    <details id="sec-interviews" class="panel mb-3" aria-labelledby="section-interviews" open>
-      <summary class="panel-header">
-        <h2 id="section-interviews" class="panel-title">Interviews &amp; Panel Evaluations ({{ candidate_interviews|length }})</h2>
-        <a href="{% url 'interviews:hr_schedule_interview' %}" class="small ms-auto">Schedule</a>
-      </summary>
-      <div class="panel-body">
-        {% if candidate_interviews %}
-          {% for iv in candidate_interviews %}
-            <div class="pb-3 mb-3 border-bottom">
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <div>
-                  <a href="{% url 'interviews:hr_interview_detail' iv.pk %}" class="fw-semibold small">
-                    Round {{ iv.round_number }}: {{ iv.title }} ({{ iv.application.job.title }})
-                  </a>
-                  <div class="small text-muted">
-                    {{ iv.scheduled_start|date:"Y-m-d H:i" }} UTC &bull;
-                    Panel: {% for a in iv.assignments.all %}{{ a.interviewer.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}
-                  </div>
-                </div>
-                <span class="status-pill status-neutral">{{ iv.get_status_display }}</span>
-              </div>
-              {% if iv.evaluations.all %}
-                <ul class="list-unstyled mt-2 mb-0 ps-3 border-start">
-                  {% for ev in iv.evaluations.all %}
-                    <li class="small mb-1">
-                      <strong>{{ ev.interviewer.full_name }}</strong> &mdash;
-                      <span class="status-pill {% if ev.recommendation == 'select' %}status-ready{% elif ev.recommendation == 'reject' %}status-danger{% else %}status-warn{% endif %}">
-                        {{ ev.get_recommendation_display }}
-                      </span>
-                      <div class="text-muted">Reason: {{ ev.recommendation_reason }}</div>
-                    </li>
-                  {% endfor %}
-                </ul>
-              {% endif %}
-            </div>
-          {% endfor %}
-        {% else %}
-          <p class="small text-muted mb-0">No interviews scheduled yet.</p>
-        {% endif %}
-      </div>
-    </details>
-
-    <!-- AI Candidate Overview -->
-    <details id="sec-ai-overview" class="panel mb-3" aria-labelledby="section-ai-overview" open>
-      <summary class="panel-header">
-        <h2 id="section-ai-overview" class="panel-title">AI Candidate Overview (Advisory Draft)</h2>
-        {% if latest_overview %}
-          <span class="status-pill ms-auto {% if latest_overview.generation_status == 'generated' %}status-ready{% else %}status-warn{% endif %}">
-            {{ latest_overview.get_generation_status_display }}
-          </span>
-        {% endif %}
-      </summary>
-      <div class="panel-body small">
-        <p class="text-muted mb-2">
-          External AI disclosure: sends resume excerpt, skills, job requirements, and GitHub summary (never passwords, tokens, or emails) to Gemini with storage disabled. Missing GitHub profiles are treated neutrally.
-          {% if not ai_configured %}<strong>(Fallback mode active)</strong>{% endif %}
-        </p>
-        <form method="post" action="{% url 'ai_assistant:hr_generate_candidate_overview' candidate.pk %}" class="mb-3 d-flex flex-wrap gap-2" data-ai-loading-form>
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-navy" data-loading-label="Generating...">
-            {% if latest_overview %}Reuse / Generate Overview{% else %}Generate Candidate Overview{% endif %}
-          </button>
-          {% if latest_overview %}
-            <button type="submit" name="force_refresh" value="1" class="btn btn-sm btn-outline-secondary" data-loading-label="Refreshing...">Refresh Overview</button>
-          {% endif %}
-        </form>
-
-        {% if latest_overview %}
-          {% with out=latest_overview.structured_output %}
-            <p class="mb-2"><strong>Background:</strong> {{ out.candidate_background }}</p>
-            {% if out.job_relevant_strengths %}
-              <div class="mb-1"><strong>Job-Relevant Strengths:</strong></div>
-              <ul class="mb-2 ps-3">{% for item in out.job_relevant_strengths %}<li>{{ item }}</li>{% endfor %}</ul>
-            {% endif %}
-            {% if out.skills_requiring_assessment %}
-              <div class="mb-1"><strong>Skills Requiring Assessment:</strong></div>
-              <ul class="mb-2 ps-3">{% for item in out.skills_requiring_assessment %}<li>{{ item }}</li>{% endfor %}</ul>
-            {% endif %}
-            {% if out.relevant_projects %}
-              <div class="mb-1"><strong>Relevant Projects:</strong></div>
-              <ul class="mb-2 ps-3">{% for item in out.relevant_projects %}<li>{{ item }}</li>{% endfor %}</ul>
-            {% endif %}
-            {% if out.repository_evidence_summary %}
-              <p class="mb-2"><strong>Repository Evidence:</strong> {{ out.repository_evidence_summary }}</p>
-            {% endif %}
-            {% if out.suggested_interview_focus %}
-              <div class="mb-1"><strong>Suggested Interview Focus:</strong></div>
-              <ul class="mb-2 ps-3">{% for item in out.suggested_interview_focus %}<li>{{ item }}</li>{% endfor %}</ul>
-            {% endif %}
-            <div class="text-muted">{{ out.missing_github_notice }}</div>
-          {% endwith %}
-        {% else %}
-          <p class="text-muted mb-0">No overview generated yet. Click Generate Candidate Overview when needed.</p>
-        {% endif %}
-      </div>
-    </details>
-
-    <!-- Decisions, Clarifications, Verified Feedback & Appeals Across Applications -->
-    <details id="sec-decisions" class="panel mb-3" aria-labelledby="section-decisions-history" open>
-      <summary class="panel-header">
-        <h2 id="section-decisions-history" class="panel-title">Decisions, Feedback &amp; Appeals ({{ candidate_decisions|length }})</h2>
-      </summary>
-      <div class="panel-body small">
-        {% if candidate_decisions %}
-          {% for dec in candidate_decisions %}
-            <div class="pb-2 mb-2 border-bottom">
-              <div class="d-flex justify-content-between align-items-center">
-                <a href="{% url 'interviews:hr_application_decision' dec.application.pk %}" class="fw-semibold">{{ dec.application.job.title }}</a>
-                <span class="status-pill {% if dec.status == 'approved' %}status-ready{% else %}status-warn{% endif %}">
-                  {{ dec.get_decision_display }} ({{ dec.get_status_display }})
-                </span>
-              </div>
-              <div class="text-muted">{{ dec.decision_reason }}</div>
-            </div>
-          {% endfor %}
-        {% else %}
-          <p class="text-muted mb-2">No hiring decisions proposed or approved yet.</p>
-        {% endif %}
-        {% if candidate_clarifications %}
-          <div class="mt-2"><strong>Clarifications:</strong> {{ candidate_clarifications|length }} recorded.</div>
-        {% endif %}
-        {% if candidate_feedbacks %}
-          <div><strong>Feedback Records:</strong> {{ candidate_feedbacks|length }} recorded.</div>
-        {% endif %}
-        {% if candidate_appeals %}
-          <div><strong>Appeals:</strong> {{ candidate_appeals|length }} submitted.</div>
-        {% endif %}
-      </div>
-    </details>
-
-    <!-- Talent Pool & Future Hiring Readiness -->
-    <details id="sec-talent-pool" class="panel mb-3" aria-labelledby="section-talent-pool" open>
-      <summary class="panel-header">
-        <h2 id="section-talent-pool" class="panel-title">Talent Pool</h2>
-        <a href="{% url 'recruitment:hr_talent_pool_list' %}" class="small ms-auto">View Talent Pool</a>
-      </summary>
-      <div class="panel-body small">
-        {% if active_talent_pool_entry %}
-          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-            <div>
-              <span class="status-pill status-ready mb-1">Active in Talent Pool</span>
-              <div><strong>Reason:</strong> {{ active_talent_pool_entry.reason }}</div>
-              {% if active_talent_pool_entry.skills_tags %}
-                <div class="text-muted">Skills: {{ active_talent_pool_entry.skills_tags|join:", " }}</div>
-              {% endif %}
-              {% if active_talent_pool_entry.internal_notes %}
-                <div class="text-muted">Notes: {{ active_talent_pool_entry.internal_notes }}</div>
-              {% endif %}
-            </div>
-            <form method="post" action="{% url 'recruitment:hr_talent_pool_archive' active_talent_pool_entry.pk %}" data-confirm="Archive this candidate's talent pool entry?">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">Archive Entry</button>
-            </form>
-          </div>
-        {% else %}
-          <form method="post" action="{% url 'recruitment:hr_talent_pool_add' candidate.pk %}">
-            {% csrf_token %}
-            {% for field in talent_pool_form %}
-              <div class="mb-2">
-                <label for="{{ field.id_for_label }}" class="form-label small fw-medium mb-1">{{ field.label }}</label>
-                {{ field }}
-              </div>
-            {% endfor %}
-            <button type="submit" class="btn btn-sm btn-navy">Save to Talent Pool</button>
-          </form>
-        {% endif %}
-      </div>
-    </details>
-
-    <!-- Offers & Employee Onboarding -->
-    <details id="sec-offers" class="panel" aria-labelledby="section-offers-onboarding" open>
-      <summary class="panel-header">
-        <h2 id="section-offers-onboarding" class="panel-title">Offer Letters &amp; Onboarding</h2>
-        <a href="{% url 'onboarding:hr_offers_list' %}" class="small ms-auto">All Offers</a>
-      </summary>
-      <div class="panel-body small">
-        {% if candidate_offers %}
-          {% for offer in candidate_offers %}
-            <div class="pb-2 mb-2 border-bottom">
-              <div class="d-flex justify-content-between align-items-center">
-                <a href="{% url 'onboarding:hr_offer_detail' offer.pk %}" class="fw-semibold">{{ offer.reference_number }} &mdash; {{ offer.job_title }}</a>
-                <span class="status-pill {% if offer.status == 'accepted' or offer.status == 'approved' %}status-ready{% elif offer.status == 'declined' or offer.status == 'withdrawn' or offer.status == 'expired' %}status-danger{% else %}status-warn{% endif %}">{{ offer.get_status_display }}</span>
-              </div>
-              <div class="text-muted">
-                {{ offer.currency }} {{ offer.compensation_amount }}
-                {% if offer.pdf_file %} &bull; <a href="{% url 'onboarding:offer_pdf_download' offer.pk %}">Download PDF</a>{% endif %}
-              </div>
-            </div>
-          {% endfor %}
-        {% else %}
-          <p class="text-muted mb-2">No offer letters drafted yet. Offer drafting unlocks after Senior HR approves a Selected decision.</p>
-        {% endif %}
-
-        {% if candidate_onboardings %}
-          <div class="mt-2 pt-2 border-top">
-            <strong>Onboarding Records:</strong>
-            {% for ob in candidate_onboardings %}
-              <div class="d-flex justify-content-between mt-1">
-                <a href="{% url 'onboarding:hr_onboarding_detail' ob.pk %}">{{ ob.offer_letter.job_title }} ({{ ob.get_status_display }})</a>
-                <span class="text-muted">{{ ob.progress_percent }}% checklist</span>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      </div>
-    </details>
-
-    {% if is_senior_hr %}
-      <section class="panel mt-3 border-danger-subtle" aria-labelledby="section-data-erasure">
-        <div class="panel-header">
-          <h2 id="section-data-erasure" class="panel-title text-danger">Authorized Candidate Data Erasure (Senior HR)</h2>
-        </div>
-        <div class="panel-body small">
-          <p class="text-muted mb-2">
-            Permanently erases this candidate&apos;s profile, applications, protected resumes, joining files, evaluations, offers, and timeline events inside <strong>{{ candidate.organization.name }}</strong> only.
-          </p>
-          <form method="post" action="{% url 'recruitment:hr_candidate_erase' candidate.pk %}" class="d-flex flex-wrap gap-2 align-items-center" data-confirm="PERMANENT ACTION: Erase all candidate records in {{ candidate.organization.name }}? This cannot be undone.">
-            {% csrf_token %}
-            <label for="confirmErasureInput" class="visually-hidden">Confirm email or erase phrase</label>
-            <input id="confirmErasureInput" type="text" name="confirm_erasure" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Type {{ candidate.email|default:'ERASE ' }}{% if not candidate.email %}{{ candidate.full_name }}{% endif %}" required>
-            <button type="submit" class="btn btn-sm btn-outline-danger">Erase Candidate Records</button>
-          </form>
-        </div>
-      </section>
-    {% endif %}
+    </section>
   </div>
 </div>
 {% endblock %}

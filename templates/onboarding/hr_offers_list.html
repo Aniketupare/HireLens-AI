@@ -6,9 +6,9 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <div>
     <h1 class="page-title">Digital Offer Letters</h1>
-    <p class="page-subtitle mb-0">Prepare offer drafts for Senior-HR-selected candidates and track issued PDF offers in {{ active_org.name }}.</p>
+    <p class="page-subtitle mb-0">Offer drafts and issued PDFs for selected candidates in {{ active_org.name }}.</p>
   </div>
-  <a href="{% url 'onboarding:hr_onboarding_list' %}" class="btn btn-sm btn-outline-secondary">Onboarding Tracker</a>
+  <a href="{% url 'onboarding:hr_onboarding_list' %}" class="btn btn-outline-secondary">Onboarding Tracker</a>
 </div>
 
 {% if eligible_applications %}
@@ -33,7 +33,7 @@
                 <td class="ps-3 small fw-medium">{{ app.candidate_profile.full_name }}</td>
                 <td class="small">{{ app.job.title }}</td>
                 <td class="pe-3 text-end">
-                  <a href="{% url 'onboarding:hr_offer_create' app.pk %}" class="btn btn-sm btn-navy">Prepare / Open Offer</a>
+                  <a href="{% url 'onboarding:hr_offer_create' app.pk %}" class="btn btn-sm btn-action">Prepare / Open Offer</a>
                 </td>
               </tr>
             {% endfor %}

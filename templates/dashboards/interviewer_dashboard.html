@@ -5,38 +5,36 @@
 {% block content %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
   <div>
-    <h1 class="page-title">{{ organization.name }} &mdash; Interviewer Workspace</h1>
-    <p class="page-subtitle mb-0">
-      Human-led interviews and structured evaluations scoped to your assigned panel sessions.
-    </p>
+    <h1 class="page-title">{{ organization.name }} &mdash; Interviewer</h1>
+    <p class="page-subtitle mb-0">Assigned interview sessions, notes, and evaluations.</p>
   </div>
   <div class="d-flex gap-2">
-    <a href="{% url 'interviews:interviewer_calendar' %}" class="btn btn-sm btn-outline-secondary">My Calendar</a>
-    <a href="{% url 'interviews:template_list' %}" class="btn btn-sm btn-outline-secondary">Question Builder</a>
+    <a href="{% url 'interviews:interviewer_calendar' %}" class="btn btn-outline-secondary">My Calendar</a>
+    <a href="{% url 'interviews:template_list' %}" class="btn btn-outline-secondary">Question Builder</a>
   </div>
 </div>
 
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
+    <div class="kpi-card kpi-purple">
       <div class="metric-label">Today's Interviews</div>
       <div class="metric-value">{{ todays_interviews|length }}</div>
     </div>
   </div>
   <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
+    <div class="kpi-card kpi-blue">
       <div class="metric-label">Upcoming Interviews</div>
       <div class="metric-value">{{ upcoming_interviews|length }}</div>
     </div>
   </div>
   <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
-      <div class="metric-label">Completed Interviews</div>
+    <div class="kpi-card kpi-green">
+      <div class="metric-label">Completed</div>
       <div class="metric-value">{{ completed_interviews|length }}</div>
     </div>
   </div>
   <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
+    <div class="kpi-card kpi-amber">
       <div class="metric-label">Pending Evaluations</div>
       <div class="metric-value">{{ pending_evaluations|length }}</div>
     </div>
@@ -44,14 +42,14 @@
 </div>
 
 {% if pending_evaluations %}
-  <div class="alert alert-warning py-2 small mb-3" role="status">
-    You have <strong>{{ pending_evaluations|length }}</strong> completed interview{{ pending_evaluations|length|pluralize }} awaiting your written evaluation and recommendation.
+  <div class="alert alert-warning py-2 small mb-4" role="status">
+    <strong>{{ pending_evaluations|length }}</strong> completed interview{{ pending_evaluations|length|pluralize }} awaiting your evaluation and recommendation.
   </div>
 {% endif %}
 
-<section class="panel mb-3" aria-labelledby="assigned-upcoming-heading">
+<section class="panel panel-interview mb-4" aria-labelledby="assigned-upcoming-heading">
   <div class="panel-header">
-    <h2 id="assigned-upcoming-heading" class="panel-title">Today &amp; Upcoming Assigned Interviews</h2>
+    <h2 id="assigned-upcoming-heading" class="panel-title">Today &amp; Upcoming Interviews</h2>
   </div>
   <div class="panel-body p-0">
     {% if upcoming_interviews %}
@@ -71,17 +69,17 @@
           <tbody>
             {% for iv in upcoming_interviews %}
               <tr>
-                <td class="ps-3 fw-medium small">{{ iv.title }} (Round {{ iv.round_number }})</td>
-                <td class="small">{{ iv.candidate_profile.full_name }}</td>
-                <td class="small">{{ iv.application.job.title }}</td>
-                <td class="small text-muted">{{ iv.scheduled_start|date:"Y-m-d H:i" }} ({{ iv.duration_minutes }}m)</td>
-                <td><span class="status-pill status-neutral">{{ iv.get_status_display }}</span></td>
+                <td class="ps-3 fw-medium">{{ iv.title }} (R{{ iv.round_number }})</td>
+                <td>{{ iv.candidate_profile.full_name }}</td>
+                <td>{{ iv.application.job.title }}</td>
+                <td class="meta-text text-nowrap">{{ iv.scheduled_start|date:"Y-m-d H:i" }} ({{ iv.duration_minutes }}m)</td>
+                <td><span class="status-pill status-purple">{{ iv.get_status_display }}</span></td>
                 <td class="pe-3 text-end text-nowrap">
                   {% if iv.can_join %}
-                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-action">Join Meeting</a>
+                    <a href="{% url 'interviews:join_interview' iv.pk %}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-interview">Join Meeting</a>
                   {% endif %}
                   <a href="{% url 'interviews:download_interview_ics' iv.pk %}" class="btn btn-sm btn-outline-secondary">.ICS</a>
-                  <a href="{% url 'interviews:interviewer_workspace' iv.pk %}" class="btn btn-sm btn-outline-secondary">Open Workspace</a>
+                  <a href="{% url 'interviews:interviewer_workspace' iv.pk %}" class="btn btn-sm btn-action">Open Workspace</a>
                 </td>
               </tr>
             {% endfor %}
@@ -92,16 +90,14 @@
       <div class="p-3">
         <div class="empty-state">
           <p class="fw-medium mb-1">No upcoming interviews assigned</p>
-          <p class="small text-muted mb-0">
-            Interviews where HR assigns you to the panel will appear here with candidate materials and meeting links.
-          </p>
+          <p class="meta-text mb-0">Panel assignments from HR appear here with candidate briefs and meeting access.</p>
         </div>
       </div>
     {% endif %}
   </div>
 </section>
 
-<section class="panel" aria-labelledby="assigned-completed-heading">
+<section class="panel mb-4" aria-labelledby="assigned-completed-heading">
   <div class="panel-header">
     <h2 id="assigned-completed-heading" class="panel-title">Completed Interviews</h2>
   </div>
@@ -122,9 +118,9 @@
           <tbody>
             {% for iv in completed_interviews %}
               <tr>
-                <td class="ps-3 small fw-medium">{{ iv.title }} (Round {{ iv.round_number }})</td>
-                <td class="small">{{ iv.candidate_profile.full_name }}</td>
-                <td class="small text-muted">{{ iv.scheduled_start|date:"Y-m-d" }}</td>
+                <td class="ps-3 fw-medium">{{ iv.title }} (R{{ iv.round_number }})</td>
+                <td>{{ iv.candidate_profile.full_name }}</td>
+                <td class="meta-text">{{ iv.scheduled_start|date:"Y-m-d" }}</td>
                 <td>
                   {% if iv.has_submitted_eval %}
                     <span class="status-pill status-ready">Submitted</span>
@@ -133,7 +129,7 @@
                   {% endif %}
                 </td>
                 <td class="pe-3 text-end">
-                  <a href="{% url 'interviews:interviewer_workspace' iv.pk %}" class="btn btn-sm btn-outline-secondary">
+                  <a href="{% url 'interviews:interviewer_workspace' iv.pk %}" class="btn btn-sm {% if iv.has_submitted_eval %}btn-outline-secondary{% else %}btn-action{% endif %}">
                     {% if iv.has_submitted_eval %}View / Revise{% else %}Submit Evaluation{% endif %}
                   </a>
                 </td>
@@ -143,14 +139,14 @@
         </table>
       </div>
     {% else %}
-      <div class="p-3 small text-muted">No completed interviews yet.</div>
+      <div class="p-3 meta-text">No completed interviews yet.</div>
     {% endif %}
   </div>
 </section>
 
-<div class="row g-3 mt-1">
+<div class="row g-3">
   <div class="col-lg-6">
-    <section class="panel" aria-labelledby="int-clar-heading">
+    <section class="panel panel-pending h-100" aria-labelledby="int-clar-heading">
       <div class="panel-header">
         <h2 id="int-clar-heading" class="panel-title">HR Clarification Requests ({{ clarification_requests|length }})</h2>
       </div>
@@ -165,22 +161,22 @@
                 </div>
                 <div class="text-muted">{{ th.question|truncatechars:100 }}</div>
                 {% if th.interview %}
-                  <a href="{% url 'interviews:interviewer_workspace' th.interview.pk %}" class="small">Reply in workspace</a>
+                  <a href="{% url 'interviews:interviewer_workspace' th.interview.pk %}" class="meta-text">Reply in workspace</a>
                 {% endif %}
               </li>
             {% endfor %}
           </ul>
         {% else %}
-          <p class="text-muted mb-0">No clarification requests assigned to you.</p>
+          <p class="meta-text mb-0">No clarification requests assigned to you.</p>
         {% endif %}
       </div>
     </section>
   </div>
 
   <div class="col-lg-6">
-    <section class="panel" aria-labelledby="int-fb-heading">
+    <section class="panel panel-ai h-100" aria-labelledby="int-fb-heading">
       <div class="panel-header">
-        <h2 id="int-fb-heading" class="panel-title">Feedback Drafts Requiring Review ({{ feedback_drafts_to_review|length }})</h2>
+        <h2 id="int-fb-heading" class="panel-title">Feedback Drafts to Review ({{ feedback_drafts_to_review|length }})</h2>
       </div>
       <div class="panel-body small">
         {% if feedback_drafts_to_review %}
@@ -189,16 +185,16 @@
               <li class="pb-2 mb-2 border-bottom">
                 <div class="d-flex justify-content-between">
                   <strong>{{ fb.application.candidate_profile.full_name }} ({{ fb.application.job.title }})</strong>
-                  <span class="status-pill status-neutral">{{ fb.get_workflow_status_display }}</span>
+                  <span class="status-pill status-teal">{{ fb.get_workflow_status_display }}</span>
                 </div>
                 {% if fb.interview %}
-                  <a href="{% url 'interviews:interviewer_workspace' fb.interview.pk %}" class="small">Review feedback draft</a>
+                  <a href="{% url 'interviews:interviewer_workspace' fb.interview.pk %}" class="meta-text">Review feedback draft</a>
                 {% endif %}
               </li>
             {% endfor %}
           </ul>
         {% else %}
-          <p class="text-muted mb-0">No feedback drafts awaiting interviewer review.</p>
+          <p class="meta-text mb-0">No feedback drafts awaiting interviewer review.</p>
         {% endif %}
       </div>
     </section>

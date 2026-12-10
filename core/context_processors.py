@@ -13,6 +13,23 @@ def workspace_context(request):
     is_super_admin = bool(is_authenticated and user.is_super_admin)
     role = membership.role if membership else None
 
+    resolver = getattr(request, "resolver_match", None)
+    cur = (getattr(resolver, "url_name", "") or "") if resolver else ""
+    if any(k in cur for k in ("hr_job", "hr_applicant", "hr_candidate", "hr_bulk", "hr_github")):
+        nav_group = "recruitment"
+    elif "interview" in cur or "template_" in cur:
+        nav_group = "interviews"
+    elif "ai_" in cur or cur == "hr_recruitment_assistant":
+        nav_group = "ai"
+    elif any(k in cur for k in ("decision", "feedback", "talent_pool", "offer", "onboarding")):
+        nav_group = "hiring"
+    elif cur in {"team_management", "organization_settings"}:
+        nav_group = "settings"
+    elif cur in {"notifications_list", "profile", "password_change", "register_organization"}:
+        nav_group = "account"
+    else:
+        nav_group = "overview"
+
     return {
         "active_org": active_org,
         "active_membership": membership,
@@ -23,6 +40,7 @@ def workspace_context(request):
         "is_hr_staff": role in {OrganizationMembership.Role.SENIOR_HR, OrganizationMembership.Role.HR},
         "is_interviewer": role == OrganizationMembership.Role.INTERVIEWER,
         "is_candidate_view": is_authenticated and not is_super_admin and membership is None,
+        "nav_group": nav_group,
     }
 
 

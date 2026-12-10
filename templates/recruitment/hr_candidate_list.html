@@ -6,11 +6,11 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <div>
     <h1 class="page-title">Organization Candidates</h1>
-    <p class="page-subtitle mb-0">Search candidate records and historical timelines in {{ active_org.name }}.</p>
+    <p class="page-subtitle mb-0">Search candidate records and recruitment history in {{ active_org.name }}.</p>
   </div>
   <div class="d-flex gap-2">
-    <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="btn btn-sm btn-outline-secondary">AI Resume Search</a>
-    <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="btn btn-sm btn-navy">Bulk Upload Resumes</a>
+    <a href="{% url 'ai_assistant:hr_ai_resume_search' %}" class="btn btn-ai">AI Search</a>
+    <a href="{% url 'recruitment:hr_bulk_resume_upload' %}" class="btn btn-action">Bulk Upload Resumes</a>
   </div>
 </div>
 
@@ -27,7 +27,7 @@
       </div>
     </div>
     <div class="col-md-3 d-flex gap-1">
-      <button type="submit" class="btn btn-sm btn-navy">Search</button>
+      <button type="submit" class="btn btn-sm btn-action">Search</button>
       <a href="{% url 'recruitment:hr_candidate_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
     </div>
   </form>

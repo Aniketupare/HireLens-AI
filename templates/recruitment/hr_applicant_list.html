@@ -8,9 +8,9 @@
     <h1 class="page-title">
       {% if selected_job %}Applicants for {{ selected_job.title }}{% else %}Applicant Tracking System{% endif %}
     </h1>
-    <p class="page-subtitle mb-0">Filter, review, shortlist, and compare applicants in {{ active_org.name }}.</p>
+    <p class="page-subtitle mb-0">Filter, shortlist, and compare applicants in {{ active_org.name }}.</p>
   </div>
-  <a href="{% url 'recruitment:hr_candidate_compare' %}" class="btn btn-sm btn-outline-secondary">Compare Candidates</a>
+  <a href="{% url 'recruitment:hr_candidate_compare' %}" class="btn btn-outline-secondary">Compare Candidates</a>
 </div>
 
 <search class="panel p-3 mb-3">
@@ -60,7 +60,7 @@
       </div>
     </div>
     <div class="col-md-3 d-flex gap-1">
-      <button type="submit" class="btn btn-sm btn-navy">Apply Filters</button>
+      <button type="submit" class="btn btn-sm btn-action">Apply Filters</button>
       <a href="{% url 'recruitment:hr_applicant_list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
     </div>
   </form>
@@ -118,7 +118,7 @@
                 {% if app.status == 'applied' or app.status == 'under_review' %}
                   <form method="post" action="{% url 'recruitment:hr_shortlist_toggle' app.pk %}" class="d-inline">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-navy">Shortlist</button>
+                    <button type="submit" class="btn btn-sm btn-action">Shortlist</button>
                   </form>
                 {% endif %}
               </td>

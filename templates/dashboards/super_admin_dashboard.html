@@ -3,32 +3,37 @@
 {% block title %}Platform Administration | HireLens AI{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-  <h1 class="page-title">Platform Administration</h1>
-  <p class="page-subtitle mb-0">Manage registered organizations and platform accounts.</p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div>
+    <h1 class="page-title">Platform Administration</h1>
+    <p class="page-subtitle mb-0">Registered organizations and platform users.</p>
+  </div>
+  <div>
+    <a href="{% url 'accounts:super_admin_users' %}" class="btn btn-action">Manage Users</a>
+  </div>
 </div>
 
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
+    <div class="kpi-card kpi-blue">
       <div class="metric-label">Total Organizations</div>
       <div class="metric-value">{{ total_orgs }}</div>
     </div>
   </div>
   <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
+    <div class="kpi-card kpi-green">
       <div class="metric-label">Active Organizations</div>
       <div class="metric-value">{{ active_orgs }}</div>
     </div>
   </div>
   <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
+    <div class="kpi-card kpi-teal">
       <div class="metric-label">Total Users</div>
       <div class="metric-value">{{ total_users }}</div>
     </div>
   </div>
   <div class="col-sm-6 col-lg-3">
-    <div class="panel p-3">
+    <div class="kpi-card kpi-purple">
       <div class="metric-label">Active Users</div>
       <div class="metric-value">{{ active_users }}</div>
     </div>
@@ -36,27 +41,28 @@
 </div>
 
 <div class="panel p-3 mb-4">
-  <div class="small text-muted">
-    <strong>Platform Aggregate Summary:</strong>
-    Jobs: <strong>{{ total_jobs }}</strong> ({{ published_jobs }} published) &bull;
-    Applications: <strong>{{ total_applications }}</strong> &bull;
-    Offers Issued: <strong>{{ total_offers_issued }}</strong> &bull;
-    Confirmed Hires: <strong>{{ total_hired }}</strong>
+  <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+    <strong class="text-dark">Platform Totals:</strong>
+    <span>Jobs: <strong class="text-dark">{{ total_jobs }}</strong> ({{ published_jobs }} published)</span>
+    <span>&bull;</span>
+    <span>Applications: <strong class="text-dark">{{ total_applications }}</strong></span>
+    <span>&bull;</span>
+    <span>Offers Issued: <strong class="text-dark">{{ total_offers_issued }}</strong></span>
+    <span>&bull;</span>
+    <span>Confirmed Hires: <strong class="text-dark">{{ total_hired }}</strong></span>
   </div>
 </div>
 
-<search class="mb-3">
-  <form method="get" class="d-flex gap-2" style="max-width: 420px;">
-    <label for="orgSearchInput" class="visually-hidden">Search organizations</label>
-    <input id="orgSearchInput" type="search" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Search organizations by name, slug, or email">
-    <button type="submit" class="btn btn-sm btn-navy">Filter</button>
-  </form>
-</search>
-
 <section class="panel" aria-labelledby="orgs-table-heading">
-  <div class="panel-header d-flex align-items-center justify-content-between">
+  <div class="panel-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <h2 id="orgs-table-heading" class="panel-title">Organizations</h2>
-    <a href="{% url 'accounts:super_admin_users' %}" class="btn btn-sm btn-outline-secondary">Manage Users</a>
+    <search>
+      <form method="get" class="d-flex gap-2">
+        <label for="orgSearchInput" class="visually-hidden">Search organizations</label>
+        <input id="orgSearchInput" type="search" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Search name, slug, or email">
+        <button type="submit" class="btn btn-sm btn-action">Filter</button>
+      </form>
+    </search>
   </div>
   <div class="panel-body p-0">
     <div class="table-responsive">
@@ -66,10 +72,9 @@
           <tr>
             <th scope="col" class="ps-3">Organization</th>
             <th scope="col">Slug</th>
-            <th scope="col">Company Email</th>
             <th scope="col">Owner</th>
             <th scope="col">Jobs</th>
-            <th scope="col">Applications</th>
+            <th scope="col">Apps</th>
             <th scope="col">Status</th>
             <th scope="col" class="pe-3 text-end">Action</th>
           </tr>
@@ -77,9 +82,11 @@
         <tbody>
           {% for org in organizations %}
             <tr>
-              <td class="ps-3 fw-medium">{{ org.name }}</td>
+              <td class="ps-3">
+                <div class="fw-medium">{{ org.name }}</div>
+                <div class="meta-text">{{ org.company_email }}</div>
+              </td>
               <td><code>{{ org.slug }}</code></td>
-              <td>{{ org.company_email }}</td>
               <td class="small">{{ org.created_by.email }}</td>
               <td>{{ org.job_count }}</td>
               <td>{{ org.application_count }}</td>
@@ -93,7 +100,7 @@
               <td class="pe-3 text-end">
                 <form method="post" action="{% url 'accounts:toggle_organization_status' org.pk %}" class="d-inline" {% if org.is_active %}data-confirm="Deactivate organization '{{ org.name }}'? Active members will lose access until reactivated."{% endif %}>
                   {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-outline-secondary">
+                  <button type="submit" class="btn btn-sm {% if org.is_active %}btn-outline-danger{% else %}btn-outline-secondary{% endif %}">
                     {% if org.is_active %}Deactivate{% else %}Activate{% endif %}
                   </button>
                 </form>
@@ -101,7 +108,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="8" class="text-center text-muted py-4">No organizations have registered yet.</td>
+              <td colspan="7" class="text-center text-muted py-4">No organizations have registered yet.</td>
             </tr>
           {% endfor %}
         </tbody>

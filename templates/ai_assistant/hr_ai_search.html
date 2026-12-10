@@ -7,22 +7,21 @@
   <div>
     <h1 class="page-title">AI Natural-Language Resume Search</h1>
     <p class="page-subtitle mb-0">
-      Search candidates inside {{ active_org.name }} using natural language translated into validated, organization-scoped filters.
+      Natural-language search translated into organization-scoped {{ active_org.name }} filters.
     </p>
   </div>
-  <a href="{% url 'recruitment:hr_candidate_list' %}" class="btn btn-sm btn-outline-secondary">Standard Candidate List</a>
+  <a href="{% url 'recruitment:hr_candidate_list' %}" class="btn btn-outline-secondary">Standard Candidate List</a>
 </div>
 
 <div class="alert alert-light border small py-2 mb-3" role="note">
-  <strong>External AI Disclosure:</strong>
-  Your search phrase is sent to Gemini ({{ configured_model }}) with provider storage disabled to extract structured filters only.
-  Results come strictly from verified {{ active_org.name }} database records with no AI candidate ranking or demographic filtering.
+  <strong>AI Disclosure:</strong>
+  Search queries use Gemini ({{ configured_model }}) with provider storage disabled. No AI ranking or demographic filters are used.
   {% if not ai_configured %}
-    <span class="status-pill status-warn ms-1">AI Fallback Mode (GEMINI_API_KEY not configured)</span>
+    <span class="status-pill status-warn ms-1">Fallback Mode</span>
   {% endif %}
 </div>
 
-<section class="panel mb-3" aria-labelledby="ai-search-heading">
+<section class="panel panel-ai mb-3" aria-labelledby="ai-search-heading">
   <div class="panel-header">
     <h2 id="ai-search-heading" class="panel-title">Search Query</h2>
   </div>
@@ -35,7 +34,7 @@
           {{ form.query }}
         </div>
         <div class="col-md-3">
-          <button type="submit" class="btn btn-sm btn-navy w-100" data-loading-label="Searching...">Search Candidates</button>
+          <button type="submit" class="btn btn-ai w-100" data-loading-label="Searching...">Search Candidates</button>
         </div>
       </div>
       <div class="small text-muted mt-2">
